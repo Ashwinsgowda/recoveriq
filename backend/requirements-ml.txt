@@ -1,0 +1,5 @@
+# ML dependencies — install separately to keep the base install lightweight.
+# Run: pip install -r requirements-ml.txt
+scikit-learn>=1.5.0
+joblib>=1.4.0
+numpy>=1.26.0

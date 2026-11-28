@@ -1,0 +1,58 @@
+# ── Python / Backend ──────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+
+# Database files — never commit real data
+*.db
+*.sqlite
+*.sqlite3
+
+# Alembic — keep versions, ignore compiled
+backend/alembic/__pycache__/
+
+# ML model — large binary, regenerate with python -m ml.train
+backend/ml/recovery_model.joblib
+
+# Secrets
+backend/.env
+backend/.env.local
+
+# ── Node / Frontend ───────────────────────────────────────────────────────────
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+
+# Env files — .example files ARE committed, actual secrets are not
+frontend/.env.local
+frontend/.env.*.local
+
+# Build artifacts
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# ── OS / Editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/settings.json
+*.log
+
+# ── Kiro Crew workspace internals ─────────────────────────────────────────────
+.kiro/
+knowledge/
+memory/
+HEARTBEAT.md
+package-lock.json
