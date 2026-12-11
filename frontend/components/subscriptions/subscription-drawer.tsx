@@ -107,9 +107,10 @@ interface Props {
   subscription: Subscription | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onActionComplete?: (subId: string) => void;
 }
 
-export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Props) {
+export function SubscriptionDrawer({ subscription: sub, open, onOpenChange, onActionComplete }: Props) {
   const [pendingAction, setPendingAction] = React.useState<SubActionKind | null>(null);
   const [actionLoading, setActionLoading] = React.useState(false);
   const [actionResult,  setActionResult]  = React.useState<SubActionResult | null>(null);
@@ -123,15 +124,17 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
     try {
       const result = DEMO_MODE
         ? await submitSubscriptionAction(sub.id, action, true)
-        : await submitSubscriptionActionApi(sub.id, action, true);
+        : await submitSubscriptionActionApi(sub.id, action, false);
       setActionResult(result);
-    } catch {
-      setActionResult({ outcome: "error", message: "An unexpected error occurred." });
+      onActionComplete?.(sub.id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "An unexpected error occurred.";
+      setActionResult({ outcome: "error", message });
     } finally {
       setActionLoading(false);
       setPendingAction(null);
     }
-  }, [sub]);
+  }, [sub, onActionComplete]);
 
   if (!sub) return null;
 
@@ -194,11 +197,11 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
               <div className="mt-3 flex flex-wrap gap-6 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">Next billing</p>
-                  <p className="font-medium">{formatDate(sub.nextBillingDate)}</p>
+                  <p className="font-medium">{sub.nextBillingDate ? formatDate(sub.nextBillingDate) : "—"}</p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Started</p>
-                  <p className="font-medium">{formatDate(sub.startedAt)}</p>
+                  <p className="font-medium">{sub.startedAt ? formatDate(sub.startedAt) : "—"}</p>
                 </div>
                 {sub.retryCount > 0 && (
                   <div>
@@ -215,34 +218,36 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
               <div className="rounded-lg border p-3">
                 <InfoRow label="Subscription ID"><span className="font-mono">{sub.id}</span></InfoRow>
                 <InfoRow label="Customer">{sub.customerName}</InfoRow>
-                <InfoRow label="Email">{sub.customerEmail}</InfoRow>
-                <InfoRow label="Plan">{sub.planName} · {sub.planDescription}</InfoRow>
+                <InfoRow label="Email">{sub.customerEmail ?? "—"}</InfoRow>
+                <InfoRow label="Plan">{sub.planName}{sub.planDescription ? ` · ${sub.planDescription}` : ""}</InfoRow>
                 <InfoRow label="Interval">{INTERVAL_LABELS[sub.interval]}</InfoRow>
                 {sub.failedRenewalReasonLabel && (
                   <InfoRow label="Failure reason">
                     <span className="text-status-failed">{sub.failedRenewalReasonLabel}</span>
                   </InfoRow>
                 )}
-                <InfoRow label="Data source">
-                  <Badge className={cn(
-                    "text-xs",
-                    sub.dataSource === "demo"
-                      ? "border-status-pending/30 bg-status-pending/10 text-status-pending"
-                      : sub.dataSource === "razorpay_test"
-                      ? "border-blue-500/30 bg-blue-500/10 text-blue-600"
-                      : "border-status-recovered/30 bg-status-recovered/10 text-status-recovered"
-                  )}>
-                    {sub.dataSource === "demo" ? "Demo data" :
-                     sub.dataSource === "razorpay_test" ? "Razorpay Test Mode" : "Razorpay Live"}
-                  </Badge>
-                </InfoRow>
+                {sub.dataSource && (
+                  <InfoRow label="Data source">
+                    <Badge className={cn(
+                      "text-xs",
+                      sub.dataSource === "demo"
+                        ? "border-status-pending/30 bg-status-pending/10 text-status-pending"
+                        : sub.dataSource === "razorpay_test"
+                        ? "border-blue-500/30 bg-blue-500/10 text-blue-600"
+                        : "border-status-recovered/30 bg-status-recovered/10 text-status-recovered"
+                    )}>
+                      {sub.dataSource === "demo" ? "Demo data" :
+                       sub.dataSource === "razorpay_test" ? "Razorpay Test Mode" : "Razorpay Live"}
+                    </Badge>
+                  </InfoRow>
+                )}
               </div>
             </section>
 
             {/* Billing history */}
             <section>
               <SectionTitle>Billing history</SectionTitle>
-              {sub.billingHistory.length === 0 ? (
+              {(sub.billingHistory ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">No billing history.</p>
               ) : (
                 <div className="overflow-x-auto">
@@ -256,7 +261,7 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
                       </tr>
                     </thead>
                     <tbody className="divide-y">
-                      {sub.billingHistory.map((h) => (
+                      {(sub.billingHistory ?? []).map((h) => (
                         <tr key={h.id}>
                           <td className="py-2 pr-4 text-muted-foreground">{formatDate(h.date)}</td>
                           <td className="py-2 pr-4 tabular-nums">{formatINR(h.amountPaise)}</td>
@@ -271,11 +276,11 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
             </section>
 
             {/* Failed renewal events */}
-            {sub.failedRenewalEvents.length > 0 && (
+            {(sub.failedRenewalEvents ?? []).length > 0 && (
               <section>
                 <SectionTitle>Failed renewal events</SectionTitle>
                 <ul className="space-y-2">
-                  {sub.failedRenewalEvents.map((e) => (
+                  {(sub.failedRenewalEvents ?? []).map((e) => (
                     <li key={e.id} className="rounded-lg border border-status-failed/20 bg-status-failed/5 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -295,15 +300,15 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
             )}
 
             {/* Recovery timeline */}
-            {sub.recoveryActions.length > 0 && (
+            {(sub.recoveryActions ?? []).length > 0 && (
               <section>
                 <SectionTitle>Recovery timeline</SectionTitle>
                 <ol className="space-y-4">
-                  {sub.recoveryActions.map((a, i) => (
+                  {(sub.recoveryActions ?? []).map((a, i) => (
                     <li key={a.id} className="flex gap-3">
                       <div className="flex flex-col items-center">
                         <span className="mt-1 size-2 shrink-0 rounded-full bg-foreground/30" />
-                        {i < sub.recoveryActions.length - 1 && (
+                        {i < (sub.recoveryActions ?? []).length - 1 && (
                           <span className="w-px flex-1 bg-border" />
                         )}
                       </div>
@@ -327,11 +332,11 @@ export function SubscriptionDrawer({ subscription: sub, open, onOpenChange }: Pr
             )}
 
             {/* Customer communications */}
-            {sub.communications.length > 0 && (
+            {(sub.communications ?? []).length > 0 && (
               <section>
                 <SectionTitle>Customer communication history</SectionTitle>
                 <ul className="space-y-2">
-                  {sub.communications.map((c) => {
+                  {(sub.communications ?? []).map((c) => {
                     const ChanIcon = CHANNEL_ICONS[c.channel] ?? Info;
                     return (
                       <li key={c.id} className="flex items-start gap-3 rounded-lg border p-3">

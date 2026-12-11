@@ -236,9 +236,10 @@ interface Props {
   invoice: Invoice | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onActionComplete?: (invoiceId: string) => void;
 }
 
-export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
+export function InvoiceDrawer({ invoice: inv, open, onOpenChange, onActionComplete }: Props) {
   const [activePanel,  setActivePanel]  = React.useState<ActivePanel>(null);
   const [actionLoading, setActionLoading] = React.useState(false);
   const [actionResult,  setActionResult]  = React.useState<ReceivablesActionResult | null>(null);
@@ -249,8 +250,15 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
   const wrap = async (fn: () => Promise<ReceivablesActionResult>) => {
     setActionLoading(true);
     setActionResult(null);
-    try { setActionResult(await fn()); }
-    catch { setActionResult({ outcome: "error", message: "An unexpected error occurred." }); }
+    try {
+      const res = await fn();
+      setActionResult(res);
+      if (inv) onActionComplete?.(inv.id);
+    }
+    catch (err) {
+      const message = err instanceof Error ? err.message : "An unexpected error occurred.";
+      setActionResult({ outcome: "error", message });
+    }
     finally { setActionLoading(false); setActivePanel(null); }
   };
 
@@ -274,7 +282,7 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
                   <Badge className="border-status-pending/30 bg-status-pending/10 text-status-pending text-xs">Demo</Badge>
                 )}
               </div>
-              <p className="truncate text-xs text-muted-foreground">{inv.customerName} · {inv.customerEmail}</p>
+              <p className="truncate text-xs text-muted-foreground">{inv.customerName}{inv.customerEmail ? ` · ${inv.customerEmail}` : ""}</p>
             </div>
             <button type="button" onClick={() => onOpenChange(false)}
               className="ml-4 shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close">
@@ -325,9 +333,9 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
               <div className="rounded-lg border p-3">
                 <InfoRow label="Invoice number"><span className="font-mono">{inv.invoiceNumber}</span></InfoRow>
                 <InfoRow label="Customer">{inv.customerName}</InfoRow>
-                <InfoRow label="Email">{inv.customerEmail}</InfoRow>
+                <InfoRow label="Email">{inv.customerEmail ?? "—"}</InfoRow>
                 {inv.customerPhone && <InfoRow label="Phone">{inv.customerPhone}</InfoRow>}
-                <InfoRow label="Issued">{formatDate(inv.issuedDate)}</InfoRow>
+                <InfoRow label="Issued">{inv.issuedDate ? formatDate(inv.issuedDate) : "—"}</InfoRow>
                 <InfoRow label="Due date">{formatDate(inv.dueDate)}</InfoRow>
                 {inv.daysOverdue > 0 && (
                   <InfoRow label="Days overdue">
@@ -346,7 +354,7 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {inv.lineItems.map((li, i) => (
+                    {(inv.lineItems ?? []).map((li, i) => (
                       <tr key={i}>
                         <td className="py-2 pr-4 text-muted-foreground">{li.description}</td>
                         <td className="py-2 text-right tabular-nums">{formatINR(li.amountPaise)}</td>
@@ -364,13 +372,13 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
             {/* Payment records */}
             <section>
               <SectionTitle>Payment records</SectionTitle>
-              {inv.paymentRecords.length === 0 ? (
+              {(inv.paymentRecords ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No verified payment records. Invoice status will only change to Paid after a confirmed record is received from the backend.
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {inv.paymentRecords.map((p) => (
+                  {(inv.paymentRecords ?? []).map((p) => (
                     <li key={p.id} className="rounded-lg border border-status-recovered/30 bg-status-recovered/5 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -391,11 +399,11 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
             </section>
 
             {/* Reminder history */}
-            {inv.reminders.length > 0 && (
+            {(inv.reminders ?? []).length > 0 && (
               <section>
                 <SectionTitle>Reminder history</SectionTitle>
                 <ul className="space-y-2">
-                  {inv.reminders.map((r) => {
+                  {(inv.reminders ?? []).map((r) => {
                     const ChanIcon = CHANNEL_ICONS[r.channel];
                     return (
                       <li key={r.id} className="flex items-start gap-3 rounded-lg border p-3">
@@ -417,11 +425,11 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
             )}
 
             {/* Promises to pay */}
-            {inv.promisesToPay.length > 0 && (
+            {(inv.promisesToPay ?? []).length > 0 && (
               <section>
                 <SectionTitle>Promised payment dates</SectionTitle>
                 <ul className="space-y-2">
-                  {inv.promisesToPay.map((p) => (
+                  {(inv.promisesToPay ?? []).map((p) => (
                     <li key={p.id} className="rounded-lg border p-3">
                       <InfoRow label="Promised date">{formatDate(p.promisedDate)}</InfoRow>
                       <InfoRow label="Amount">{formatINR(p.amountPaise)}</InfoRow>
@@ -437,11 +445,11 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
             )}
 
             {/* Notes */}
-            {inv.notes.length > 0 && (
+            {(inv.notes ?? []).length > 0 && (
               <section>
                 <SectionTitle>Notes</SectionTitle>
                 <ul className="space-y-2">
-                  {inv.notes.map((n) => (
+                  {(inv.notes ?? []).map((n) => (
                     <li key={n.id} className="rounded-lg border bg-muted/30 p-3">
                       <p className="text-sm">{n.text}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{n.author} · {formatDateTime(n.createdAt)}</p>
@@ -461,7 +469,7 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
                   onSend={(channel, subject, body) =>
                     wrap(() => DEMO_MODE
                       ? sendInvoiceReminder(inv.id, { channel, subject, body }, true)
-                      : sendReminderApi(inv.id, { channel, subject, body }, true))
+                      : sendReminderApi(inv.id, { channel, subject, body }, false))
                   }
                 />
               </section>
@@ -477,7 +485,7 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
                   onRecord={(date, amountPaise, notes) =>
                     wrap(() => DEMO_MODE
                       ? recordPromiseToPay(inv.id, { promisedDate: date, amountPaise, notes }, true)
-                      : recordPromiseApi(inv.id, { promisedDate: date, amountPaise, notes }, true))
+                      : recordPromiseApi(inv.id, { promisedDate: date, amountPaise, notes }, false))
                   }
                 />
               </section>
@@ -486,24 +494,28 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
             {/* Audit log */}
             <section>
               <SectionTitle toggle={() => setAuditExpanded((v) => !v)} expanded={auditExpanded}>
-                Audit log ({inv.auditLog.length})
+                Audit log ({(inv.auditLog ?? []).length})
               </SectionTitle>
               {auditExpanded && (
-                <ol className="space-y-3">
-                  {inv.auditLog.map((e, i) => (
-                    <li key={e.id} className="flex gap-3">
-                      <div className="flex flex-col items-center">
-                        <span className="mt-1 size-2 shrink-0 rounded-full bg-foreground/30" />
-                        {i < inv.auditLog.length - 1 && <span className="w-px flex-1 bg-border" />}
-                      </div>
-                      <div className="-mt-0.5 pb-1">
-                        <p className="text-sm font-medium">{e.label}</p>
-                        {e.detail && <p className="text-xs text-muted-foreground">{e.detail}</p>}
-                        <p className="text-xs text-muted-foreground">{formatDateTime(e.timestamp)} · {e.actor}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                (inv.auditLog ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No audit entries for this invoice yet.</p>
+                ) : (
+                  <ol className="space-y-3">
+                    {(inv.auditLog ?? []).map((e, i) => (
+                      <li key={e.id} className="flex gap-3">
+                        <div className="flex flex-col items-center">
+                          <span className="mt-1 size-2 shrink-0 rounded-full bg-foreground/30" />
+                          {i < (inv.auditLog ?? []).length - 1 && <span className="w-px flex-1 bg-border" />}
+                        </div>
+                        <div className="-mt-0.5 pb-1">
+                          <p className="text-sm font-medium">{e.label}</p>
+                          {e.detail && <p className="text-xs text-muted-foreground">{e.detail}</p>}
+                          <p className="text-xs text-muted-foreground">{formatDateTime(e.timestamp)} · {e.actor}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )
               )}
             </section>
           </div>
@@ -561,7 +573,7 @@ export function InvoiceDrawer({ invoice: inv, open, onOpenChange }: Props) {
         loading={actionLoading}
         onConfirm={() => wrap(() => DEMO_MODE
           ? markInvoiceResolved(inv.id, true)
-          : markResolvedApi(inv.id, true))}
+          : markResolvedApi(inv.id, false))}
       />
     </>
   );

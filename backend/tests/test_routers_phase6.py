@@ -512,3 +512,28 @@ class TestSettings:
         client.patch("/api/settings/retry-policy", json={"max_retries": 4})
         d = client.get("/api/settings").json()
         assert d["retryPolicy"]["maxRetries"] == 4
+
+    def test_notifications_values_persisted(self, client):
+        r = client.patch(
+            "/api/settings/notifications",
+            json={
+                "alert_on_failure": False,
+                "daily_digest": True,
+                "digest_email": "ops@recoveriq.example.in",
+            },
+        )
+        assert r.status_code == 200
+        d = client.get("/api/settings").json()
+        assert d["notifications"]["alertOnFailure"] is False
+        assert d["notifications"]["dailyDigest"] is True
+        assert d["notifications"]["digestEmail"] == "ops@recoveriq.example.in"
+
+    def test_consent_values_persisted(self, client):
+        r = client.patch(
+            "/api/settings/consent",
+            json={"allow_sms_reminders": False, "max_reminders_per_cycle": 5},
+        )
+        assert r.status_code == 200
+        d = client.get("/api/settings").json()
+        assert d["consent"]["allowSmsReminders"] is False
+        assert d["consent"]["maxRemindersPerCycle"] == 5

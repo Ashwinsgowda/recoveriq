@@ -20,6 +20,7 @@ from alembic import context
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import get_settings  # noqa: E402
+from app.database import normalize_database_url  # noqa: E402
 from app.models import Base  # noqa: E402  — imports ALL models for autogenerate
 
 config = context.config
@@ -32,15 +33,7 @@ target_metadata = Base.metadata
 
 
 def _get_url() -> str:
-    url = get_settings().database_url
-    # Alembic uses a sync engine; normalise to psycopg3 dialect.
-    if url.startswith("postgresql+asyncpg://"):
-        url = url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
-    if url.startswith("postgresql+psycopg2://"):
-        url = url.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
-    if url.startswith("postgresql://"):
-        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
-    return url
+    return normalize_database_url(get_settings().database_url)
 
 
 def run_migrations_offline() -> None:

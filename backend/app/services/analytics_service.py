@@ -167,12 +167,12 @@ def get_analytics(
     # 7-day trend.
     trend: list[RecoveryRatePoint] = []
     for day_offset in range(6, -1, -1):
-        ds = (now - timedelta(days=day_offset)).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+        ds = (now - timedelta(days=day_offset)).replace(hour=0, minute=0, second=0, microsecond=0)
         de = ds + timedelta(days=1)
         label = ds.strftime("%b %d").replace(" 0", " ")
-        day_eligible = sum(t.amount_paise for t in eligible if ds <= t.created_at < de)
+        day_eligible = sum(t.amount_paise for t in eligible if ds <= _ensure_utc(t.created_at) < de)
         day_cap = sum(
-            (ev.amount_paise or 0) for ev in capture_events if ds <= ev.occurred_at < de
+            (ev.amount_paise or 0) for ev in capture_events if ds <= _ensure_utc(ev.occurred_at) < de
         )
         riq_rate = round(day_cap / day_eligible * 100, 1) if day_eligible > 0 else 0.0
         trend.append(RecoveryRatePoint(

@@ -36,7 +36,7 @@ export function computeReceivablesKpis(invoices: Invoice[]): ReceivablesKpis {
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
-  const collectedPaise = invoices.flatMap((i) => i.paymentRecords)
+  const collectedPaise = invoices.flatMap((i) => i.paymentRecords ?? [])
     .filter((p) => new Date(p.verifiedAt) >= monthStart)
     .reduce((s, p) => s + p.amountPaise, 0);
 
@@ -73,12 +73,12 @@ export function sortInvoices(invoices: Invoice[], sort: InvoiceSort): Invoice[] 
   return [...invoices].sort((a, b) => {
     let cmp = 0;
     switch (key as InvoiceSortKey) {
-      case "invoiceNumber": cmp = a.invoiceNumber.localeCompare(b.invoiceNumber); break;
-      case "customer":      cmp = a.customerName.localeCompare(b.customerName);   break;
+      case "invoiceNumber": cmp = (a.invoiceNumber ?? "").localeCompare(b.invoiceNumber ?? ""); break;
+      case "customer":      cmp = (a.customerName ?? "").localeCompare(b.customerName ?? "");   break;
       case "amount":        cmp = a.totalAmountPaise - b.totalAmountPaise;         break;
-      case "dueDate":       cmp = a.dueDate.localeCompare(b.dueDate);             break;
+      case "dueDate":       cmp = (a.dueDate ?? "").localeCompare(b.dueDate ?? "");             break;
       case "daysOverdue":   cmp = a.daysOverdue - b.daysOverdue;                  break;
-      case "status":        cmp = a.status.localeCompare(b.status);               break;
+      case "status":        cmp = (a.status ?? "").localeCompare(b.status ?? "");               break;
       default:              cmp = 0;
     }
     return cmp * mul;

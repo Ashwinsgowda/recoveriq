@@ -45,15 +45,18 @@ def health_check() -> HealthResponse:
     uptime = round(time.time() - _START_TIME, 2)
 
     # Real DB connectivity check.
+    db = None
     try:
         db = SessionLocal()
         db.execute(text("SELECT 1"))
-        db.close()
         db_status = DatabaseStatus(connected=True, note="OK")
         overall = "ok"
     except Exception as exc:  # noqa: BLE001
         db_status = DatabaseStatus(connected=False, note=str(exc)[:200])
         overall = "degraded"
+    finally:
+        if db is not None:
+            db.close()
 
     return HealthResponse(
         status=overall,

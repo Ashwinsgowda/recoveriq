@@ -63,10 +63,22 @@ export function useReceivables() {
   React.useEffect(() => { load(); }, [load]);
   React.useEffect(() => { setPage(1); }, [filters, sort]);
 
-  const filtered = React.useMemo(() => filterInvoices(all, filters), [all, filters]);
-  const sorted   = React.useMemo(() => sortInvoices(filtered, sort), [filtered, sort]);
-  const paged    = React.useMemo(() => paginateInvoices(sorted, page, PAGE_SIZE), [sorted, page]);
-  const demoKpis = React.useMemo(() => computeReceivablesKpis(all), [all]);
+  const filtered = React.useMemo(
+    () => (DEMO_MODE ? filterInvoices(all, filters) : all),
+    [all, filters],
+  );
+  const sorted = React.useMemo(
+    () => (DEMO_MODE ? sortInvoices(filtered, sort) : filtered),
+    [filtered, sort],
+  );
+  const paged = React.useMemo(
+    () => (DEMO_MODE ? paginateInvoices(sorted, page, PAGE_SIZE) : { items: all, total: liveTotal, page, totalPages: liveTotalPages }),
+    [sorted, page, all, liveTotal, liveTotalPages],
+  );
+  const demoKpis = React.useMemo(
+    () => (DEMO_MODE ? computeReceivablesKpis(all) : null),
+    [all],
+  );
 
   const onSort = React.useCallback((key: InvoiceSortKey) => {
     setSort((prev) =>

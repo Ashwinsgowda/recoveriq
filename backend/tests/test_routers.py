@@ -373,6 +373,14 @@ class TestRecoveryCases:
         assert body["outcome"] == "dry_run"
         assert "dry-run" in body["message"].lower() or "dry run" in body["message"].lower()
 
+        # Repeating analyse on the same case must not collide on idempotency_key.
+        r2 = client.post(
+            f"/api/recovery-cases/{case_id}/action",
+            json={"action": "analyse"},
+            params={"dryRun": True},
+        )
+        assert r2.status_code == 200
+
     def test_action_approve_on_open_case(self, client):
         # Find an open case that allows approval.
         d = client.get("/api/recovery-cases", params={"status": "open", "pageSize": 20}).json()
@@ -390,6 +398,25 @@ class TestRecoveryCases:
         assert body["outcome"] == "dry_run"
         # updatedCase should reflect new status.
         assert body["updatedCase"]["status"] == "approved"
+
+    def test_live_execute_recovers_case_and_records_capture(self, client):
+        # Find an approved case (or approve an open one) and execute with dryRun=false.
+        d = client.get("/api/recovery-cases", params={"status": "approved", "pageSize": 20}).json()
+        executable = [i for i in d["items"] if i["canExecute"] and i["failureCategory"] not in {"fraud_block", "incorrect_cvv"}]
+        if not executable:
+            pytest.skip("No executable soft-decline approved cases.")
+        case_id = executable[0]["id"]
+        r = client.post(
+            f"/api/recovery-cases/{case_id}/action",
+            json={"action": "execute"},
+            params={"dryRun": False},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["outcome"] == "success"
+        assert body["updatedCase"]["status"] == "recovered"
+        kinds = [ev["kind"] for ev in body["updatedCase"]["timeline"]]
+        assert "verified_capture" in kinds
 
     def test_action_on_recovered_case_rejected(self, client):
         # A recovered case should not be approvable or executable.

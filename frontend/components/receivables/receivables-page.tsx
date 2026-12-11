@@ -21,10 +21,24 @@ export function ReceivablesPage() {
   const {
     items, total, totalPages, kpis, loading, error,
     filters, setFilters, sort, onSort,
-    page, setPage, pageSize, refetch,
+    page, setPage, pageSize, refetch, fetchDetail,
   } = useReceivables();
 
   const [selected, setSelected] = React.useState<Invoice | null>(null);
+
+  const handleRowClick = React.useCallback(
+    (inv: Invoice) => {
+      setSelected(inv);
+      if (fetchDetail) {
+        fetchDetail(inv.id)
+          .then((detail) => {
+            setSelected((curr) => (curr?.id === inv.id ? detail : curr));
+          })
+          .catch(() => {});
+      }
+    },
+    [fetchDetail],
+  );
 
   return (
     <div className="space-y-6">
@@ -88,7 +102,7 @@ export function ReceivablesPage() {
           items={items} total={total} loading={loading} error={error}
           sort={sort} onSort={onSort}
           page={page} totalPages={totalPages} setPage={setPage}
-          pageSize={pageSize} onRowClick={setSelected} onRetry={refetch}
+          pageSize={pageSize} onRowClick={handleRowClick} onRetry={refetch}
         />
       </DataCard>
 
@@ -96,6 +110,14 @@ export function ReceivablesPage() {
         invoice={selected}
         open={selected !== null}
         onOpenChange={(o) => { if (!o) setSelected(null); }}
+        onActionComplete={(invId) => {
+          refetch();
+          if (fetchDetail) {
+            fetchDetail(invId)
+              .then((detail) => setSelected((curr) => (curr?.id === invId ? detail : curr)))
+              .catch(() => {});
+          }
+        }}
       />
     </div>
   );

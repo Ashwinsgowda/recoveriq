@@ -21,10 +21,24 @@ export function SubscriptionsPage() {
   const {
     items, total, totalPages, kpis, loading, error,
     filters, setFilters, sort, onSort,
-    page, setPage, pageSize, refetch,
+    page, setPage, pageSize, refetch, fetchDetail,
   } = useSubscriptions();
 
   const [selected, setSelected] = React.useState<Subscription | null>(null);
+
+  const handleRowClick = React.useCallback(
+    (sub: Subscription) => {
+      setSelected(sub);
+      if (fetchDetail) {
+        fetchDetail(sub.id)
+          .then((detail) => {
+            setSelected((curr) => (curr?.id === sub.id ? detail : curr));
+          })
+          .catch(() => {});
+      }
+    },
+    [fetchDetail],
+  );
 
   return (
     <div className="space-y-6">
@@ -96,7 +110,7 @@ export function SubscriptionsPage() {
           totalPages={totalPages}
           setPage={setPage}
           pageSize={pageSize}
-          onRowClick={setSelected}
+          onRowClick={handleRowClick}
           onRetry={refetch}
         />
       </DataCard>
@@ -106,6 +120,14 @@ export function SubscriptionsPage() {
         subscription={selected}
         open={selected !== null}
         onOpenChange={(o) => { if (!o) setSelected(null); }}
+        onActionComplete={(subId) => {
+          refetch();
+          if (fetchDetail) {
+            fetchDetail(subId)
+              .then((detail) => setSelected((curr) => (curr?.id === subId ? detail : curr)))
+              .catch(() => {});
+          }
+        }}
       />
     </div>
   );

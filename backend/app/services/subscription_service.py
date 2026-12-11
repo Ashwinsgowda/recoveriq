@@ -1,12 +1,13 @@
 """Subscription query and action service."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.models.audit import AuditLog
 from app.models.customer import Customer
 from app.models.subscription import (
     FailedRenewalEvent,
@@ -260,12 +261,63 @@ def execute_subscription_action(
     msg = (f"Action '{action}' recorded in dry-run mode. No real payment was submitted."
            if dry_run else f"Action '{action}' executed.")
     if not dry_run:
-        # Transition state for non-dry-run (Phase 7 will add real gateway calls).
-        if action == "stop_recovery":
+        now = datetime.now(timezone.utc)
+        if action == "analyse_renewal":
+            if sub.recovery_status in {"not_applicable", "open"}:
+                sub.recovery_status = "analysing"
+            sub.can_analyse = False
+            msg = "Renewal failure analysed and recovery options updated."
+        elif action == "schedule_retry":
+            sub.retry_count += 1
+            if sub.failed_renewal_reason not in {"emandate_revoked", "bank_blocked"}:
+                sub.status = "active"
+                sub.recovery_status = "recovered"
+                sub.can_analyse = False
+                sub.can_schedule_retry = False
+                sub.can_send_reminder = False
+                sub.can_stop_recovery = False
+                db.add(SubscriptionBillingHistory(
+                    subscription_id=sub.id,
+                    billed_at=date.today(),
+                    amount_paise=sub.amount_paise,
+                    status="paid",
+                ))
+                msg = f"Retry succeeded — subscription renewed for ₹{sub.amount_paise / 100:,.2f}."
+            else:
+                sub.recovery_status = "retry_scheduled"
+                if sub.retry_count >= sub.max_retries:
+                    sub.can_schedule_retry = False
+                msg = "Retry scheduled for failed renewal."
+        elif action == "send_reminder":
+            db.add(SubscriptionCommunication(
+                subscription_id=sub.id,
+                channel="email",
+                subject=f"Payment reminder — {sub.plan_name}",
+                sent_at=now,
+                comm_status="sent",
+                template_id="tpl_sub_renewal_reminder",
+            ))
+            sub.recovery_status = "reminder_sent"
+            sub.can_send_reminder = False
+            msg = "Payment reminder sent to customer."
+        elif action == "stop_recovery":
             sub.recovery_status = "stopped"
             sub.can_analyse = False
             sub.can_schedule_retry = False
             sub.can_send_reminder = False
             sub.can_stop_recovery = False
+            msg = "Subscription recovery stopped."
+        db.add(AuditLog(
+            merchant_id=merchant_id,
+            actor_kind="user",
+            actor_id="merchant",
+            actor_name="Merchant",
+            event_type="recovery_execution" if action == "schedule_retry" else "user_action",
+            result="success",
+            summary=f"Subscription {sub.plan_name}: {msg}",
+            metadata_={"subscription_id": sub.id, "action": action, "data_source": "demo"},
+            data_source="demo",
+            occurred_at=now,
+        ))
         db.commit()
     return SubActionResponse(outcome=outcome, message=msg)

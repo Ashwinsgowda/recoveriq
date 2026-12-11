@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     # ── Demo mode (Phase 4) ──────────────────────────────────────────────────
     demo_mode: bool = Field(default=True)
 
+    # ── Razorpay UPI QR Integration ──────────────────────────────────────────
+    razorpay_key_id: str = Field(default="")
+    razorpay_key_secret: str = Field(default="")
+    razorpay_webhook_secret: str = Field(default="")
+    razorpay_api_base_url: str = Field(default="https://api.razorpay.com/v1")
+    razorpay_qr_ttl_seconds: int = Field(default=1800, ge=60, le=86400)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

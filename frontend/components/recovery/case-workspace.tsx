@@ -14,6 +14,7 @@ import {
   FileText,
   ChevronDown,
   ChevronUp,
+  QrCode,
 } from "lucide-react";
 import {
   Dialog,
@@ -26,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { RecoveryStatusBadge } from "@/components/recovery/recovery-status-badge";
 import { PriorityBadge } from "@/components/recovery/priority-badge";
+import { QrPaymentModal } from "@/components/payments/qr-payment-modal";
 import { submitAction } from "@/services/recovery-service";
 import { DEMO_MODE } from "@/lib/api-client";
 import { submitRecoveryAction } from "@/lib/api-services/recovery-api";
@@ -183,18 +185,23 @@ interface Props {
   recoveryCase: RecoveryCase | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onActionComplete?: (caseId?: string) => void;
 }
 
-export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange }: Props) {
+export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange, onActionComplete }: Props) {
   const [pendingAction, setPendingAction] = React.useState<RecoveryAction | null>(null);
   const [actionLoading, setActionLoading] = React.useState(false);
   const [actionResult, setActionResult] = React.useState<ActionResult | null>(null);
   const [timelineExpanded, setTimelineExpanded] = React.useState(true);
   const [liveCase, setLiveCase] = React.useState<RecoveryCase | null>(initialCase);
+  const [qrOpen, setQrOpen] = React.useState(false);
 
-  // Sync liveCase when the selected case changes
+  // Sync liveCase when the selected case changes (including detail hydration)
   React.useEffect(() => {
     setLiveCase(initialCase);
+  }, [initialCase]);
+
+  React.useEffect(() => {
     setActionResult(null);
     setTimelineExpanded(true);
   }, [initialCase?.id]);
@@ -207,20 +214,23 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange }:
       try {
         const result = DEMO_MODE
           ? await submitAction(liveCase.id, action, true)
-          : await submitRecoveryAction(liveCase.id, action, true);
+          : await submitRecoveryAction(liveCase.id, action, false);
         setActionResult(result);
         // Update the displayed case with fresh data from the response
         if (result.updatedCase) {
           setLiveCase(result.updatedCase as RecoveryCase);
         }
-      } catch {
-        setActionResult({ outcome: "error", message: "An unexpected error occurred." });
+        onActionComplete?.(liveCase.id);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "An unexpected error occurred.";
+        setActionResult({ outcome: "error", message });
       } finally {
         setActionLoading(false);
         setPendingAction(null);
       }
     },
-    [liveCase]
+    [liveCase, onActionComplete]
   );
 
   if (!liveCase) return null;
@@ -367,7 +377,7 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange }:
                   <div>
                     <SectionTitle>3 · Supporting evidence</SectionTitle>
                     <ul className="space-y-1.5">
-                      {diag.evidencePoints.map((pt, i) => (
+                      {(diag.evidencePoints ?? []).map((pt, i) => (
                         <li key={i} className="flex items-start gap-2 text-sm">
                           <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
                           {pt}
@@ -536,6 +546,19 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange }:
                 Stop recovery
               </Button>
 
+              {/* Generate Payment QR */}
+              {!DEMO_MODE && rc.status !== "recovered" ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={actionLoading}
+                  onClick={() => setQrOpen(true)}
+                >
+                  <QrCode className="size-4" />
+                  Generate Payment QR
+                </Button>
+              ) : null}
+
               {/* Audit trail (placeholder — backend feature) */}
               <Button
                 variant="ghost"
@@ -573,6 +596,22 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange }:
           onConfirm={() => handleAction(pendingAction)}
         />
       ) : null}
+
+      <QrPaymentModal
+        open={qrOpen}
+        onOpenChange={setQrOpen}
+        transactionId={rc.transactionId}
+        customerName={rc.customerName}
+        outstandingAmountPaise={rc.amountPaise}
+        recoveryCaseId={rc.id}
+        onPaymentSuccess={(qrData) => {
+          setActionResult({
+            outcome: "success",
+            message: `UPI QR payment verified (${formatINR(qrData.amount)} · ${qrData.razorpay_payment_id ?? "captured"}). Case marked recovered.`,
+          });
+          onActionComplete?.(rc.id);
+        }}
+      />
     </>
   );
 }

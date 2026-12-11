@@ -37,14 +37,24 @@ def _now() -> datetime:
 
 
 def _build_integration_status() -> IntegrationStatusOut:
+    from app.config import get_settings as _get_app_settings
+    cfg = _get_app_settings()
+    key_id = cfg.razorpay_key_id.strip()
+    key_secret = cfg.razorpay_key_secret.strip()
+    webhook_secret = cfg.razorpay_webhook_secret.strip()
+    configured = bool(key_id and key_secret)
+    is_live = key_id.startswith("rzp_live_")
+    mode = IntegrationMode.live if is_live else IntegrationMode.test
+    prefix = "rzp_live_" if is_live else "rzp_test_"
+    masked = f"{prefix}••••••••{key_id[-4:]}" if len(key_id) >= 4 else "rzp_test_••••••••DEMO"
     return IntegrationStatusOut(
         provider="razorpay",
-        mode=IntegrationMode.test,
-        status=ConnectionStatus.disconnected,
+        mode=mode,
+        status=ConnectionStatus.connected if configured else ConnectionStatus.disconnected,
         last_checked_at=_now(),
-        masked_key_id="rzp_test_••••••••DEMO",
-        webhook_configured=False,
-        webhook_status=ConnectionStatus.disconnected,
+        masked_key_id=masked,
+        webhook_configured=bool(webhook_secret),
+        webhook_status=ConnectionStatus.connected if webhook_secret else ConnectionStatus.disconnected,
         webhook_last_received_at=None,
     )
 
@@ -60,11 +70,11 @@ def _build_notification_prefs(settings: MerchantSettings) -> NotificationPrefsOu
             pass
     return NotificationPrefsOut(
         channels=channels or [NotificationChannel.email],
-        alert_on_failure=True,
-        alert_on_recovery=True,
-        alert_on_approval_needed=True,
-        daily_digest=False,
-        digest_email="demo@recoveriq.example.in",
+        alert_on_failure=raw.get("alert_on_failure", True),
+        alert_on_recovery=raw.get("alert_on_recovery", True),
+        alert_on_approval_needed=raw.get("alert_on_approval_needed", True),
+        daily_digest=raw.get("daily_digest", False),
+        digest_email=raw.get("digest_email", "demo@recoveriq.example.in"),
     )
 
 
@@ -73,11 +83,11 @@ def _build_consent(settings: MerchantSettings) -> ConsentSettingsOut:
     return ConsentSettingsOut(
         require_explicit_consent=raw.get("require_explicit_consent", True),
         consent_expiry_days=raw.get("consent_expiry_days", 90),
-        allow_sms_reminders=True,
-        allow_email_reminders=True,
-        allow_whatsapp_reminders=False,
-        max_reminders_per_cycle=3,
-        reminder_cooldown_hours=24,
+        allow_sms_reminders=raw.get("allow_sms_reminders", True),
+        allow_email_reminders=raw.get("allow_email_reminders", True),
+        allow_whatsapp_reminders=raw.get("allow_whatsapp_reminders", False),
+        max_reminders_per_cycle=raw.get("max_reminders_per_cycle", 3),
+        reminder_cooldown_hours=raw.get("reminder_cooldown_hours", 24),
     )
 
 
@@ -165,6 +175,8 @@ def update_notifications(
     raw = dict(settings.notification_channels or {})
     if req.channels is not None:
         raw["channels"] = [ch.value for ch in req.channels]
+    for field, val in req.model_dump(exclude_none=True, exclude={"channels"}).items():
+        raw[field] = val
     settings.notification_channels = raw
     audit_id = _write_audit(db, merchant.id, "notifications", "notification preferences updated")
     db.commit()

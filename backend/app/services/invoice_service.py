@@ -1,12 +1,14 @@
 """Receivables / invoice query and action service."""
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.models.audit import AuditLog
 from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoicePaymentRecord, InvoicePromise, InvoiceReminder
 from app.schemas.common import DataSource, Paginated
@@ -249,14 +251,27 @@ def send_reminder(
         raise HTTPException(status_code=422,
                             detail={"error": {"code": "ACTION_REJECTED", "message": "Reminder not permitted on this invoice."}})
     if not dry_run:
+        now = datetime.now(timezone.utc)
         db.add(InvoiceReminder(
             invoice_id=inv.id,
             channel=req.channel.value,
             subject=req.subject,
             body=req.body,
-            sent_at=datetime.now(timezone.utc),
+            sent_at=now,
             status="sent",
             sent_by="merchant",
+        ))
+        db.add(AuditLog(
+            merchant_id=merchant_id,
+            actor_kind="user",
+            actor_id="merchant",
+            actor_name="Merchant",
+            event_type="user_action",
+            result="success",
+            summary=f"Invoice {inv.invoice_number}: reminder sent via {req.channel.value}.",
+            metadata_={"invoice_id": inv.id, "channel": req.channel.value, "data_source": "demo"},
+            data_source="demo",
+            occurred_at=now,
         ))
         db.commit()
     outcome = ReceivablesActionOutcome.dry_run if dry_run else ReceivablesActionOutcome.success
@@ -277,6 +292,7 @@ def record_promise(
         raise HTTPException(status_code=422,
                             detail={"error": {"code": "ACTION_REJECTED", "message": "Promise-to-pay not permitted on this invoice."}})
     if not dry_run:
+        now = datetime.now(timezone.utc)
         db.add(InvoicePromise(
             invoice_id=inv.id,
             promised_date=req.promised_date,
@@ -284,6 +300,18 @@ def record_promise(
             promise_status="promised",
             recorded_by="merchant",
             notes=req.notes,
+        ))
+        db.add(AuditLog(
+            merchant_id=merchant_id,
+            actor_kind="user",
+            actor_id="merchant",
+            actor_name="Merchant",
+            event_type="user_action",
+            result="success",
+            summary=f"Invoice {inv.invoice_number}: promise to pay recorded for {req.promised_date}.",
+            metadata_={"invoice_id": inv.id, "amount_paise": req.amount_paise, "data_source": "demo"},
+            data_source="demo",
+            occurred_at=now,
         ))
         db.commit()
     outcome = ReceivablesActionOutcome.dry_run if dry_run else ReceivablesActionOutcome.success
@@ -304,8 +332,36 @@ def mark_resolved(
         raise HTTPException(status_code=422,
                             detail={"error": {"code": "ACTION_REJECTED", "message": "Invoice cannot be marked resolved."}})
     if not dry_run:
+        now = datetime.now(timezone.utc)
+        remaining = max(0, inv.total_amount_paise - inv.paid_amount_paise)
+        if remaining > 0:
+            db.add(InvoicePaymentRecord(
+                invoice_id=inv.id,
+                amount_paise=remaining,
+                method="manual",
+                reference=f"RES-{uuid.uuid4().hex[:10].upper()}",
+                received_at=now,
+                verified_at=now,
+                recorded_by="merchant",
+                data_source="demo",
+            ))
+            inv.paid_amount_paise = inv.total_amount_paise
         inv.status = "paid"
+        inv.can_send_reminder = False
+        inv.can_record_promise = False
         inv.can_mark_resolved = False
+        db.add(AuditLog(
+            merchant_id=merchant_id,
+            actor_kind="user",
+            actor_id="merchant",
+            actor_name="Merchant",
+            event_type="payment_state_change",
+            result="success",
+            summary=f"Invoice {inv.invoice_number} marked as resolved and paid.",
+            metadata_={"invoice_id": inv.id, "paid_amount_paise": inv.paid_amount_paise, "data_source": "demo"},
+            data_source="demo",
+            occurred_at=now,
+        ))
         db.commit()
     outcome = ReceivablesActionOutcome.dry_run if dry_run else ReceivablesActionOutcome.success
     msg = "Mark-resolved recorded in dry-run mode." if dry_run else "Invoice marked as resolved."

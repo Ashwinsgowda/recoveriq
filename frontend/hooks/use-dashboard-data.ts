@@ -43,5 +43,11 @@ export function useDashboardData(from: string, to: string) {
 
   const refetch = useCallback(() => setNonce((n) => n + 1), []);
 
+  useEffect(() => {
+    const handler = () => refetch();
+    window.addEventListener("recoveriq:payment-captured", handler);
+    return () => window.removeEventListener("recoveriq:payment-captured", handler);
+  }, [refetch]);
+
   return { ...state, refetch };
 }

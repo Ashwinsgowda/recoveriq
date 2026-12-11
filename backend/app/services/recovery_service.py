@@ -10,15 +10,18 @@ Safety rules enforced here:
 """
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.models.audit import AuditLog
 from app.models.customer import Customer
 from app.models.merchant import MerchantSettings
 from app.models.recovery import CaseTimelineEvent, RecoveryAction, RecoveryCase
+from app.models.transaction import Transaction, TransactionEvent
 from app.schemas.common import Paginated
 from app.schemas.recovery import (
     ActionOutcome,
@@ -266,10 +269,13 @@ def _validate_action(
     return None
 
 
-def _apply_state_transition(case: RecoveryCase, action: str) -> None:
+def _apply_state_transition(
+    db: Session, case: RecoveryCase, action: str, dry_run: bool = True
+) -> tuple[str, str]:
     """
     Update case status and gating flags after a successful action.
-    No real gateway call is made — this is deterministic policy logic only.
+    Returns (timeline_kind, detail_note).
+    Deterministic policy logic only — no real external gateway calls.
     """
     now = datetime.now(timezone.utc)
     case.updated_at = now
@@ -279,29 +285,99 @@ def _apply_state_transition(case: RecoveryCase, action: str) -> None:
         case.can_approve = False
         case.can_execute = True
         case.can_stop = True
+        return (
+            "approved",
+            "Dry-run mode — no real gateway call was made."
+            if dry_run
+            else "Recovery case approved by merchant.",
+        )
 
     elif action == "execute":
-        # In dry-run / demo mode: mark as 'executing', not 'recovered'.
-        # A real gateway response would flip it to 'recovered'.
-        case.status = "executing"
+        if dry_run:
+            # In dry-run mode: mark as 'executing', not 'recovered'.
+            case.status = "executing"
+            case.can_approve = False
+            case.can_execute = False
+            case.can_stop = True
+            return ("execution_started", "Dry-run mode — no real gateway call was made.")
+
+        # Live local/dataset execution mode: simulate gateway capture based on failure category & score.
+        hard_declines = {"fraud_block", "incorrect_cvv"}
+        succeeded = case.failure_category not in hard_declines or case.ml_probability >= 60
+
+        policy = dict(case.policy_eligibility or {})
+        policy["retries_used"] = int(policy.get("retries_used", 0)) + 1
+        case.policy_eligibility = policy
+
+        if succeeded:
+            case.status = "recovered"
+            case.can_approve = False
+            case.can_execute = False
+            case.can_stop = False
+
+            tx = db.get(Transaction, case.transaction_id)
+            if tx is not None:
+                tx.status = "captured"
+                tx.updated_at = now
+                db.add(TransactionEvent(
+                    transaction_id=tx.id,
+                    event_type="recovered",
+                    label="Payment recovered",
+                    description=f"Captured ₹{case.amount_paise / 100:,.2f} via recovery execution.",
+                    actor="recovery_executor",
+                    occurred_at=now,
+                ))
+
+            db.add(CaseTimelineEvent(
+                case_id=case.id,
+                kind="execution_started",
+                label="Recovery execution submitted",
+                detail="Retry request dispatched via deterministic recovery policy.",
+                actor="recovery_executor",
+                actor_kind="gateway",
+                occurred_at=now,
+            ))
+            return (
+                "verified_capture",
+                f"Payment capture verified for ₹{case.amount_paise / 100:,.2f}.",
+            )
+
+        case.status = "failed"
         case.can_approve = False
         case.can_execute = False
-        case.can_stop = True
+        case.can_stop = False
+        return (
+            "recovery_failed",
+            f"Gateway declined recovery attempt for {case.failure_category_label}.",
+        )
 
     elif action == "stop":
         case.status = "stopped"
         case.can_approve = False
         case.can_execute = False
         case.can_stop = False
+        return (
+            "stopped",
+            "Dry-run mode — no real gateway call was made."
+            if dry_run
+            else "Recovery stopped by merchant.",
+        )
 
     elif action == "analyse":
-        # Run ML model to update the probability score.
+        # Run ML model (or deterministic heuristic fallback) to refresh the probability score.
         try:
             from app.services.ml_service import run_ml_analysis
-            ml_result = run_ml_analysis(db, case, dry_run=dry_run)
+            ml_result = run_ml_analysis(db, case, dry_run=True)
             case.ml_probability = ml_result["ml_probability"]
         except Exception:  # noqa: BLE001
-            pass  # ML unavailable — keep existing score, never block the action.
+            pass
+        case.expected_recovery_paise = int(case.amount_paise * case.ml_probability / 100)
+        return (
+            "ai_analysis",
+            f"Recovery probability scored at {case.ml_probability}%.",
+        )
+
+    return ("policy_check", "Action processed.")
 
 
 # ── Action endpoint ───────────────────────────────────────────────────────────
@@ -335,11 +411,14 @@ def execute_recovery_action(
             detail={"error": {"code": "ACTION_REJECTED", "message": error}},
         )
 
-    # Idempotency key: one key per (case, action_type).
-    idem_key = f"{action}_{case.id}"
+    # Idempotency key: unique per single-use action, or per attempt for repeatable actions.
+    if action in {"analyse", "execute"}:
+        idem_key = f"{action}_{case.id}_{len(case.actions) + 1}_{uuid.uuid4().hex[:8]}"
+    else:
+        idem_key = f"{action}_{case.id}_v2"  # v2 suffix avoids clash with seed data.
 
     # Apply state transition.
-    _apply_state_transition(case, action)
+    timeline_kind, detail_note = _apply_state_transition(db, case, action, dry_run=dry_run)
 
     # Record the action.
     record = RecoveryAction(
@@ -348,28 +427,56 @@ def execute_recovery_action(
         actor="merchant",
         outcome=ActionOutcome.dry_run.value if dry_run else ActionOutcome.success.value,
         dry_run=dry_run,
-        idempotency_key=f"{idem_key}_v2",  # v2 suffix avoids clash with seed data.
+        idempotency_key=idem_key,
         metadata_={"data_source": "demo", "dry_run": dry_run},
         created_at=datetime.now(timezone.utc),
     )
     db.add(record)
+    db.flush()
 
     # Timeline event.
-    _kind_map = {
-        "approve": "approved",
-        "execute": "execution_started",
-        "stop": "stopped",
-        "analyse": "ai_analysis",
-    }
+    timeline_amount = (
+        case.amount_paise if timeline_kind == "verified_capture" else None
+    )
+    actor_name = "razorpay_gateway" if timeline_kind == "verified_capture" else "merchant"
+    actor_kind = "gateway" if timeline_kind == "verified_capture" else "human"
     db.add(CaseTimelineEvent(
         case_id=case.id,
-        kind=_kind_map.get(action, "policy_check"),
-        label=f"Action: {action}" + (" (dry run)" if dry_run else ""),
-        detail="Dry-run mode — no real gateway call was made." if dry_run else "Action executed.",
-        actor="merchant",
-        actor_kind="human",
+        kind=timeline_kind,
+        label=(
+            "Verified payment capture"
+            if timeline_kind == "verified_capture"
+            else f"Action: {action}" + (" (dry run)" if dry_run else "")
+        ),
+        detail=detail_note,
+        actor=actor_name,
+        actor_kind=actor_kind,
+        amount_paise=timeline_amount,
         occurred_at=datetime.now(timezone.utc),
     ))
+
+    if not dry_run:
+        _audit_event_map = {
+            "analyse": "ai_analysis",
+            "approve": "approval",
+            "execute": "recovery_execution",
+            "stop": "user_action",
+        }
+        db.add(AuditLog(
+            merchant_id=merchant_id,
+            actor_kind="user",
+            actor_id="merchant",
+            actor_name="Merchant",
+            event_type=_audit_event_map.get(action, "user_action"),
+            case_id=case.id,
+            transaction_id=case.transaction_id,
+            action_id=record.id,
+            result="success" if case.status != "failed" else "failure",
+            summary=f"Recovery case {action}: {detail_note}",
+            metadata_={"action": action, "case_status": case.status, "data_source": "demo"},
+            data_source="demo",
+            occurred_at=datetime.now(timezone.utc),
+        ))
 
     db.commit()
     db.refresh(case)
@@ -378,9 +485,12 @@ def execute_recovery_action(
     updated = _build_case_out(case, customer) if customer else None
 
     outcome = ActionOutcome.dry_run if dry_run else ActionOutcome.success
-    msg = (
-        f"Action '{action}' recorded in dry-run mode. No real payment was submitted."
-        if dry_run
-        else f"Action '{action}' executed successfully."
-    )
+    if dry_run:
+        msg = f"Action '{action}' recorded in dry-run mode. No real payment was submitted."
+    elif action == "execute" and case.status == "recovered":
+        msg = f"Recovery executed and ₹{case.amount_paise / 100:,.2f} captured."
+    elif action == "execute" and case.status == "failed":
+        msg = f"Recovery attempt declined for {case.failure_category_label}."
+    else:
+        msg = f"Action '{action}' executed successfully."
     return ActionResponse(outcome=outcome, message=msg, updated_case=updated)

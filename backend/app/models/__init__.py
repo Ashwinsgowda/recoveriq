@@ -19,3 +19,4 @@ from app.models.invoice import (  # noqa: F401
 )
 from app.models.agent import AgentActivity  # noqa: F401
 from app.models.audit import AuditLog  # noqa: F401
+from app.models.payment_qr import PaymentQrCode, RazorpayWebhookEvent  # noqa: F401

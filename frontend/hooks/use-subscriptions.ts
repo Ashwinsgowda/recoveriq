@@ -68,10 +68,22 @@ export function useSubscriptions() {
   React.useEffect(() => { load(); }, [load]);
   React.useEffect(() => { setPage(1); }, [filters, sort]);
 
-  const filtered = React.useMemo(() => filterSubscriptions(all, filters), [all, filters]);
-  const sorted   = React.useMemo(() => sortSubscriptions(filtered, sort),  [filtered, sort]);
-  const paged    = React.useMemo(() => paginateSubscriptions(sorted, page, PAGE_SIZE), [sorted, page]);
-  const demoKpis = React.useMemo(() => computeSubscriptionKpis(all), [all]);
+  const filtered = React.useMemo(
+    () => (DEMO_MODE ? filterSubscriptions(all, filters) : all),
+    [all, filters],
+  );
+  const sorted = React.useMemo(
+    () => (DEMO_MODE ? sortSubscriptions(filtered, sort) : filtered),
+    [filtered, sort],
+  );
+  const paged = React.useMemo(
+    () => (DEMO_MODE ? paginateSubscriptions(sorted, page, PAGE_SIZE) : { items: all, total: liveTotal, page, totalPages: liveTotalPages }),
+    [sorted, page, all, liveTotal, liveTotalPages],
+  );
+  const demoKpis = React.useMemo(
+    () => (DEMO_MODE ? computeSubscriptionKpis(all) : null),
+    [all],
+  );
 
   const onSort = React.useCallback((key: SubscriptionSortKey) => {
     setSort((prev) =>

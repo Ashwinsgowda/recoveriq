@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ShieldCheck } from "lucide-react";import { useAudit } from "@/hooks/use-audit";
+import { ShieldCheck } from "lucide-react";
+import { useAudit } from "@/hooks/use-audit";
+import { DEMO_MODE } from "@/lib/api-client";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataCard } from "@/components/ui/data-card";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -24,9 +26,11 @@ export function AuditLogsPage() {
         title="Audit Logs"
         description="Immutable record of all system events, agent decisions and user actions."
         actions={
-          <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
-            DEMO DATA
-          </span>
+          DEMO_MODE ? (
+            <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+              DEMO DATA
+            </span>
+          ) : undefined
         }
       />
 

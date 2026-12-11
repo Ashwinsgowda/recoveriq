@@ -11,6 +11,7 @@ import { TransactionFilters } from "@/components/transactions/transaction-filter
 import { TransactionsTable } from "@/components/transactions/transactions-table";
 import { TransactionDrawer } from "@/components/transactions/transaction-drawer";
 import { ImportCsvDialog } from "@/components/transactions/import-csv-dialog";
+import { DEMO_MODE } from "@/lib/api-client";
 import type { Transaction } from "@/types/transactions";
 
 function DemoBadge() {
@@ -39,8 +40,23 @@ export function TransactionsPage() {
     setPageSize,
     refetch,
     generateDemo,
+    fetchDetail,
   } = useTransactions();
   const [selected, setSelected] = React.useState<Transaction | null>(null);
+
+  const handleRowClick = React.useCallback(
+    (tx: Transaction) => {
+      setSelected(tx);
+      if (fetchDetail) {
+        fetchDetail(tx.id)
+          .then((detail) => {
+            setSelected((curr) => (curr?.id === tx.id ? detail : curr));
+          })
+          .catch(() => {});
+      }
+    },
+    [fetchDetail],
+  );
 
   return (
     <div className="space-y-6">
@@ -49,14 +65,16 @@ export function TransactionsPage() {
         description="Browse, search and inspect every payment transaction."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <DemoBadge />
+            {DEMO_MODE && <DemoBadge />}
             <ImportCsvDialog />
             <Button variant="outline" size="sm" onClick={refetch}>
               <RefreshCw /> Refresh
             </Button>
-            <PrimaryButton size="sm" icon={Plus} onClick={generateDemo}>
-              Generate demo
-            </PrimaryButton>
+            {DEMO_MODE && (
+              <PrimaryButton size="sm" icon={Plus} onClick={generateDemo}>
+                Generate demo
+              </PrimaryButton>
+            )}
           </div>
         }
       />
@@ -79,7 +97,7 @@ export function TransactionsPage() {
           setPage={setPage}
           pageSize={pageSize}
           setPageSize={setPageSize}
-          onRowClick={setSelected}
+          onRowClick={handleRowClick}
           onRetry={refetch}
         />
       </DataCard>
@@ -89,6 +107,16 @@ export function TransactionsPage() {
         open={selected !== null}
         onOpenChange={(o) => {
           if (!o) setSelected(null);
+        }}
+        onPaymentSuccess={(txId) => {
+          refetch();
+          if (fetchDetail) {
+            fetchDetail(txId)
+              .then((detail) => {
+                setSelected((curr) => (curr?.id === txId ? detail : curr));
+              })
+              .catch(() => {});
+          }
         }}
       />
     </div>

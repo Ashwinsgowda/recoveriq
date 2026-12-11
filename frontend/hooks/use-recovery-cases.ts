@@ -68,9 +68,18 @@ export function useRecoveryCases() {
   React.useEffect(() => { setPage(1); }, [filters, sort]);
 
   // Demo mode: client-side filter/sort/paginate
-  const filtered = React.useMemo(() => filterCases(all, filters), [all, filters]);
-  const sorted   = React.useMemo(() => sortCases(filtered, sort),  [filtered, sort]);
-  const paged    = React.useMemo(() => paginateCases(sorted, page, pageSize), [sorted, page, pageSize]);
+  const filtered = React.useMemo(
+    () => (DEMO_MODE ? filterCases(all, filters) : all),
+    [all, filters],
+  );
+  const sorted = React.useMemo(
+    () => (DEMO_MODE ? sortCases(filtered, sort) : filtered),
+    [filtered, sort],
+  );
+  const paged = React.useMemo(
+    () => (DEMO_MODE ? paginateCases(sorted, page, pageSize) : { items: all, total: liveTotal, page, totalPages: liveTotalPages }),
+    [sorted, page, pageSize, all, liveTotal, liveTotalPages],
+  );
 
   const onSort = React.useCallback((key: RecoveryCaseSortKey) => {
     setSort((prev) =>

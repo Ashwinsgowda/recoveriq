@@ -10,6 +10,7 @@ import { RecoveryOutcomeChart } from "@/components/dashboard/recovery-outcome-ch
 import { RecoveryOpportunitiesTable } from "@/components/dashboard/recovery-opportunities-table";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
+import { DEMO_MODE } from "@/lib/api-client";
 import { DEMO_RANGE } from "@/services/demo-data";
 
 function DemoModeBadge() {
@@ -22,8 +23,10 @@ function DemoModeBadge() {
 }
 
 export function OverviewDashboard() {
-  const [from, setFrom] = React.useState<string>(DEMO_RANGE.from);
-  const [to, setTo] = React.useState<string>(DEMO_RANGE.to);
+  const defaultFrom = DEMO_MODE ? DEMO_RANGE.from : "";
+  const defaultTo = DEMO_MODE ? DEMO_RANGE.to : "";
+  const [from, setFrom] = React.useState<string>(defaultFrom);
+  const [to, setTo] = React.useState<string>(defaultTo);
   const { data, loading, error, refetch } = useDashboardData(from, to);
 
   return (
@@ -33,15 +36,15 @@ export function OverviewDashboard() {
         description="Recovered revenue, recovery health and live activity across your merchants."
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <DemoModeBadge />
+            {DEMO_MODE && <DemoModeBadge />}
             <DateRangeFilter
               from={from}
               to={to}
               onFromChange={setFrom}
               onToChange={setTo}
               onClear={() => {
-                setFrom(DEMO_RANGE.from);
-                setTo(DEMO_RANGE.to);
+                setFrom(defaultFrom);
+                setTo(defaultTo);
               }}
             />
           </div>

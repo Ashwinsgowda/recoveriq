@@ -28,9 +28,24 @@ export function RecoveryControlRoom() {
     setPage,
     pageSize,
     refetch,
+    fetchDetail,
   } = useRecoveryCases();
 
   const [selectedCase, setSelectedCase] = React.useState<RecoveryCase | null>(null);
+
+  const handleRowClick = React.useCallback(
+    (rc: RecoveryCase) => {
+      setSelectedCase(rc);
+      if (fetchDetail) {
+        fetchDetail(rc.id)
+          .then((detail) => {
+            setSelectedCase((curr) => (curr?.id === rc.id ? detail : curr));
+          })
+          .catch(() => {});
+      }
+    },
+    [fetchDetail],
+  );
 
   return (
     <div className="space-y-6">
@@ -74,7 +89,7 @@ export function RecoveryControlRoom() {
           totalPages={totalPages}
           setPage={setPage}
           pageSize={pageSize}
-          onRowClick={setSelectedCase}
+          onRowClick={handleRowClick}
           onRetry={refetch}
         />
       </DataCard>
@@ -83,6 +98,16 @@ export function RecoveryControlRoom() {
         recoveryCase={selectedCase}
         open={selectedCase !== null}
         onOpenChange={(o) => { if (!o) setSelectedCase(null); }}
+        onActionComplete={(caseId) => {
+          refetch();
+          if (caseId && fetchDetail) {
+            fetchDetail(caseId)
+              .then((detail) => {
+                setSelectedCase((curr) => (curr?.id === caseId ? detail : curr));
+              })
+              .catch(() => {});
+          }
+        }}
       />
     </div>
   );

@@ -139,7 +139,9 @@ export function SubscriptionsTable({
                     <div className="text-xs text-muted-foreground">{INTERVAL_LABELS[s.interval]}</div>
                   </td>
                   <td className="py-3 pr-4 font-medium tabular-nums">{formatINR(s.amountPaise)}</td>
-                  <td className="whitespace-nowrap py-3 pr-4 text-muted-foreground">{formatDate(s.nextBillingDate)}</td>
+                  <td className="whitespace-nowrap py-3 pr-4 text-muted-foreground">
+                    {s.nextBillingDate ? formatDate(s.nextBillingDate) : "—"}
+                  </td>
                   <td className="py-3 pr-4"><SubscriptionStatusBadge status={s.status} /></td>
                   <td className="py-3 pr-4">
                     {s.retryCount > 0

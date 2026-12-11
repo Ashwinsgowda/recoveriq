@@ -98,8 +98,9 @@ async function request<T>(
     let message = res.statusText || `Request failed with status ${res.status}`;
     try {
       const json = await res.json();
-      if (json?.error?.code) code = json.error.code;
-      if (json?.error?.message) message = json.error.message;
+      const errObj = json?.error ?? json?.detail?.error;
+      if (errObj?.code) code = errObj.code;
+      if (errObj?.message) message = errObj.message;
     } catch {
       // non-JSON error body
     }

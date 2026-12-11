@@ -8,8 +8,8 @@ import type { AnalyticsData, ExperimentConfig } from "@/types/analytics";
 
 const DEFAULT_CONFIG: ExperimentConfig = {
   cohort:      "all",
-  from:        "2026-06-01",
-  to:          "2026-11-30",
+  from:        DEMO_MODE ? "2026-06-01" : "",
+  to:          DEMO_MODE ? "2026-11-30" : "",
   includeDemo: true,
 };
 

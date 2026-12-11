@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.routers import (
     agents, analytics, audit, dashboard, health,
     ml as ml_router,
+    payments_qr,
     receivables, recovery,
     settings as settings_router,
     subscriptions, transactions,
@@ -44,7 +45,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+        allow_headers=["Content-Type", "Authorization", "X-Request-ID", "X-Merchant-Code"],
     )
 
     # ── Routers ──────────────────────────────────────────────────────────────
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(audit.router)
     app.include_router(settings_router.router)
     app.include_router(ml_router.router)
+    app.include_router(payments_qr.router)
 
     return app
 

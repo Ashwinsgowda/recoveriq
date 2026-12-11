@@ -48,10 +48,16 @@ export function useAudit() {
   React.useEffect(() => { load(); }, [load]);
 
   // Demo mode: client-side filter/sort/paginate
-  const filtered = React.useMemo(() => filterAuditRecords(all, filters), [all, filters]);
-  const sorted   = React.useMemo(() => sortAuditRecords(filtered, sort), [filtered, sort]);
+  const filtered = React.useMemo(
+    () => (DEMO_MODE ? filterAuditRecords(all, filters) : all),
+    [all, filters],
+  );
+  const sorted = React.useMemo(
+    () => (DEMO_MODE ? sortAuditRecords(filtered, sort) : filtered),
+    [filtered, sort],
+  );
   const demoPaged: AuditPage = React.useMemo(
-    () => paginateAuditRecords(sorted, page, PAGE_SIZE),
+    () => (DEMO_MODE ? paginateAuditRecords(sorted, page, PAGE_SIZE) : { records: [], total: 0, page, pageSize: PAGE_SIZE, totalPages: 1 }),
     [sorted, page],
   );
 

@@ -10,7 +10,7 @@ import { AgentCards } from "@/components/ai-agents/agent-cards";
 import { ActivityTimeline } from "@/components/ai-agents/activity-timeline";
 import { ActivityDetailPanel } from "@/components/ai-agents/activity-detail-panel";
 import { useAiAgents } from "@/hooks/use-ai-agents";
-import { DEMO_MODE } from "@/services/ai-agents-demo-data";
+import { DEMO_MODE } from "@/lib/api-client";
 import type { AgentActivity } from "@/types/ai-agents";
 
 export function AiAgentsPage() {

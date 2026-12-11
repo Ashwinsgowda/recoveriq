@@ -1,22 +1,24 @@
 """
 Database engine, session factory, and FastAPI dependency.
 
-Uses SQLAlchemy 2.x synchronous engine for Phase 2.
-Phase 3+ can migrate to async (asyncpg) when routers are ready.
-
-PostgreSQL is the primary target. SQLite is supported for tests only —
-pass a sqlite:// URL and it works without a running server.
+Uses SQLAlchemy 2.x synchronous engine for Phase 2+.
+PostgreSQL is the primary target. SQLite is supported for tests and local
+development when PostgreSQL / psycopg is unavailable.
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
 
-_settings = get_settings()
+logger = logging.getLogger(__name__)
+
+_FALLBACK_SQLITE_URL = "sqlite:///./recoveriq.db"
+
 
 # SQLite: enforce foreign keys (disabled by default in SQLite).
 def _set_sqlite_pragma(dbapi_conn, _connection_record):  # noqa: ANN001
@@ -25,30 +27,85 @@ def _set_sqlite_pragma(dbapi_conn, _connection_record):  # noqa: ANN001
     cursor.close()
 
 
-def build_engine(database_url: str | None = None):
-    url = database_url or _settings.database_url
-    # asyncpg and psycopg2 URLs cannot be used with the sync psycopg3 engine; normalise.
+def normalize_database_url(url: str) -> str:
+    """Normalise async/legacy driver prefixes to sync SQLAlchemy URLs."""
     if url.startswith("postgresql+asyncpg://"):
-        url = url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
+        return url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
     if url.startswith("postgresql+psycopg2://"):
-        url = url.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
-    # Bare postgresql:// also maps to psycopg3.
+        return url.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
     if url.startswith("postgresql://"):
-        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+        return url.replace("postgresql://", "postgresql+psycopg://", 1)
+    if url.startswith("sqlite+aiosqlite://"):
+        return url.replace("sqlite+aiosqlite://", "sqlite://", 1)
+    return url
+
+
+def _create_sync_engine(url: str, echo: bool) -> Engine:
     kwargs: dict = {}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
-    engine = create_engine(url, echo=_settings.app_debug, **kwargs)
+    eng = create_engine(url, echo=echo, **kwargs)
     if url.startswith("sqlite"):
-        event.listen(engine, "connect", _set_sqlite_pragma)
-    return engine
+        event.listen(eng, "connect", _set_sqlite_pragma)
+    return eng
 
 
-# Module-level engine — used by the app at runtime.
-# Tests override this by calling build_engine() with a SQLite URL.
-engine = build_engine()
+def build_engine(database_url: str | None = None) -> Engine:
+    settings = get_settings()
+    url = normalize_database_url(database_url or settings.database_url)
+    try:
+        return _create_sync_engine(url, echo=settings.app_debug)
+    except ImportError as exc:
+        # On locked-down Windows hosts where psycopg's native DLL is blocked
+        # (e.g. Application Control), fall back to SQLite only in dev demo mode
+        # when no explicit database_url argument was passed.
+        if (
+            database_url is None
+            and settings.app_env == "development"
+            and settings.demo_mode
+            and url.startswith("postgresql")
+        ):
+            logger.warning(
+                "PostgreSQL driver unavailable (%s); falling back to %s for local development.",
+                exc,
+                _FALLBACK_SQLITE_URL,
+            )
+            return _create_sync_engine(_FALLBACK_SQLITE_URL, echo=settings.app_debug)
+        raise
 
-SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+
+_engine: Engine | None = None
+_session_factory: sessionmaker[Session] | None = None
+
+
+def get_engine() -> Engine:
+    """Lazily create and cache the module-level SQLAlchemy engine."""
+    global _engine
+    if _engine is None:
+        _engine = build_engine()
+    return _engine
+
+
+def get_session_factory() -> sessionmaker[Session]:
+    """Lazily create and cache the module-level sessionmaker."""
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = sessionmaker(
+            bind=get_engine(), autocommit=False, autoflush=False
+        )
+    return _session_factory
+
+
+def SessionLocal() -> Session:
+    """Return a new DB session using the lazily initialized session factory."""
+    return get_session_factory()()
+
+
+def __getattr__(name: str) -> object:
+    if name == "engine":
+        return get_engine()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 _DATABASE_READY = True
 

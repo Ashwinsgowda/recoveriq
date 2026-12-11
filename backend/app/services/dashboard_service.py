@@ -267,7 +267,7 @@ def get_dashboard(db: Session, merchant_id: str, from_str: str, to_str: str) -> 
             description=ev.description or ev.label,
             merchant=biz_name,
             amount_paise=tx.amount_paise,
-            timestamp=ev.occurred_at,
+            timestamp=_ensure_utc(ev.occurred_at),
             actor=ev.actor,
         ))
     for ev in recent_case_events[:5]:
@@ -286,7 +286,7 @@ def get_dashboard(db: Session, merchant_id: str, from_str: str, to_str: str) -> 
             description=ev.detail or ev.label,
             merchant=biz_name,
             amount_paise=ev.amount_paise,
-            timestamp=ev.occurred_at,
+            timestamp=_ensure_utc(ev.occurred_at),
             actor=ev.actor,
         ))
 

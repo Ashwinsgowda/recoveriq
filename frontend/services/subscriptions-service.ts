@@ -67,12 +67,12 @@ export function sortSubscriptions(
   return [...subs].sort((a, b) => {
     let cmp = 0;
     switch (key as SubscriptionSortKey) {
-      case "id":          cmp = a.id.localeCompare(b.id); break;
-      case "customer":    cmp = a.customerName.localeCompare(b.customerName); break;
+      case "id":          cmp = (a.id ?? "").localeCompare(b.id ?? ""); break;
+      case "customer":    cmp = (a.customerName ?? "").localeCompare(b.customerName ?? ""); break;
       case "amount":      cmp = a.amountPaise - b.amountPaise; break;
-      case "nextBilling": cmp = a.nextBillingDate.localeCompare(b.nextBillingDate); break;
+      case "nextBilling": cmp = (a.nextBillingDate ?? "").localeCompare(b.nextBillingDate ?? ""); break;
       case "retryCount":  cmp = a.retryCount - b.retryCount; break;
-      case "status":      cmp = a.status.localeCompare(b.status); break;
+      case "status":      cmp = (a.status ?? "").localeCompare(b.status ?? ""); break;
       default:            cmp = 0;
     }
     return cmp * mul;

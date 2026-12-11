@@ -17,7 +17,7 @@ import {
   BaselineComparisonChart,
 } from "@/components/analytics/analytics-charts";
 import { useAnalytics } from "@/hooks/use-analytics";
-import { DEMO_MODE } from "@/services/analytics-demo-data";
+import { DEMO_MODE } from "@/lib/api-client";
 import { formatINRCompact, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
