@@ -11,11 +11,13 @@
  */
 
 const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ??
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "") ||
   "http://127.0.0.1:8000";
 
+// Default to demo mode when NEXT_PUBLIC_DEMO_MODE is not explicitly "false"
+// so static/Vercel deployments without a live backend work out of the box.
 export const DEMO_MODE =
-  process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+  process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
 
 /** Request timeout in milliseconds (default 15 s). */
 const REQUEST_TIMEOUT_MS = 15_000;
