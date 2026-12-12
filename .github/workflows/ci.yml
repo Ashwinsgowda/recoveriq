@@ -26,12 +26,16 @@ jobs:
           pip install -r requirements.txt numpy scipy joblib
 
       - name: Run database migrations, seed & ML cost benchmark
+        env:
+          DATABASE_URL: sqlite:///./recoveriq.db
         run: |
           python -m alembic upgrade head
           python -m seed.seed
           python -m ml.train
 
       - name: Run pytest suite
+        env:
+          DATABASE_URL: sqlite:///./recoveriq.db
         run: |
           pytest tests -v
 
