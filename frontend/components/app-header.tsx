@@ -26,6 +26,7 @@ export function AppHeader() {
     (item) => pathname === item.href || pathname.startsWith(item.href + "/")
   );
   const [recentEvents, setRecentEvents] = React.useState<DashboardData["activity"]>([]);
+  const [merchantName, setMerchantName] = React.useState<string>("RecoverIQ Merchant");
 
   const loadNotifications = React.useCallback(() => {
     if (DEMO_MODE) return;
@@ -37,8 +38,25 @@ export function AppHeader() {
   React.useEffect(() => {
     loadNotifications();
     const handler = () => loadNotifications();
+    const profileHandler = (e: Event) => {
+      const detail = (e as CustomEvent<{ businessName?: string }>).detail;
+      if (detail?.businessName) setMerchantName(detail.businessName);
+    };
+    try {
+      const raw = window.localStorage.getItem("recoveriq:user-profile");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { businessName?: string };
+        if (parsed.businessName) setMerchantName(parsed.businessName);
+      }
+    } catch {
+      // ignore
+    }
     window.addEventListener("recoveriq:payment-captured", handler);
-    return () => window.removeEventListener("recoveriq:payment-captured", handler);
+    window.addEventListener("recoveriq:profile-updated", profileHandler);
+    return () => {
+      window.removeEventListener("recoveriq:payment-captured", handler);
+      window.removeEventListener("recoveriq:profile-updated", profileHandler);
+    };
   }, [loadNotifications]);
 
   return (
@@ -65,7 +83,7 @@ export function AppHeader() {
       <div className="ml-auto flex items-center gap-2">
         <div className="hidden items-center gap-2 rounded-lg border bg-muted/30 px-2.5 py-1 text-xs font-medium sm:inline-flex">
           <Store className="size-3.5 text-muted-foreground" />
-          <span className="max-w-[11rem] truncate">RecoverIQ Merchant</span>
+          <span className="max-w-[11rem] truncate">{merchantName}</span>
         </div>
 
         {DEMO_MODE ? (
