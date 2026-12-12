@@ -1,6 +1,8 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { ChevronUp, ChevronsUpDown, Eye } from "lucide-react";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { SectionState } from "@/components/dashboard/section-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -140,9 +142,12 @@ export function TransactionsTable({
               </tr>
             </thead>
             <tbody className="divide-y">
-              {items.map((t) => (
-                <tr
+              {items.map((t, idx) => (
+                <motion.tr
                   key={t.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.2), ease: EASE_OUT_EXPO }}
                   className="cursor-pointer transition-colors hover:bg-muted/40"
                   onClick={() => onRowClick(t)}
                 >
@@ -182,7 +187,7 @@ export function TransactionsTable({
                       <Eye />
                     </Button>
                   </td>
-                </tr>
+                </motion.tr>
               ))}
             </tbody>
           </table>

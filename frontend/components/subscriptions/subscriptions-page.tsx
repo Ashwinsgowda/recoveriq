@@ -7,6 +7,7 @@ import {
 import { PageHeader } from "@/components/ui/page-header";
 import { DataCard } from "@/components/ui/data-card";
 import { MetricCard } from "@/components/ui/metric-card";
+import { AnimatedNumber, MotionSection } from "@/components/motion/primitives";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SubscriptionFiltersBar } from "@/components/subscriptions/subscription-filters";
@@ -61,15 +62,15 @@ export function SubscriptionsPage() {
       />
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <MotionSection className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricCard
           title="Active subscriptions"
-          value={loading || !kpis ? "—" : formatNumber(kpis.activeCount)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.activeCount} formatter={(n) => formatNumber(Math.round(n))} />}
           icon={Users}
         />
         <MetricCard
           title="Failed renewals"
-          value={loading || !kpis ? "—" : formatNumber(kpis.failedRenewalsCount)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.failedRenewalsCount} formatter={(n) => formatNumber(Math.round(n))} />}
           icon={AlertCircle}
           trend={kpis && kpis.failedRenewalsCount > 0
             ? { value: `${kpis.failedRenewalsCount} need attention`, direction: "down" }
@@ -77,19 +78,19 @@ export function SubscriptionsPage() {
         />
         <MetricCard
           title="Revenue at risk"
-          value={loading || !kpis ? "—" : formatINRCompact(kpis.revenueAtRiskPaise)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.revenueAtRiskPaise} formatter={formatINRCompact} />}
           icon={TrendingUp}
           description="Failed renewal amounts"
         />
         <MetricCard
           title="Recovered renewals"
-          value={loading || !kpis ? "—" : formatNumber(kpis.recoveredRenewalsCount)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.recoveredRenewalsCount} formatter={(n) => formatNumber(Math.round(n))} />}
           icon={CheckCircle2}
           trend={kpis && kpis.recoveredRenewalsCount > 0
             ? { value: formatINRCompact(kpis.recoveredRevenuePaise), direction: "up", label: "recovered" }
             : undefined}
         />
-      </div>
+      </MotionSection>
 
       {/* Filters */}
       <SubscriptionFiltersBar filters={filters} setFilters={setFilters} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import {
   Activity,
   ArrowLeftRight,
@@ -10,6 +11,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { MetricCard } from "@/components/ui/metric-card";
+import { AnimatedNumber, EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -84,61 +86,104 @@ export function KpiCards({ data, loading, error, onRetry }: KpiCardsProps) {
 
   const recoveredTrend = computeRecoveredMomTrend(data.trend);
 
+  const cards = [
+    {
+      key: "total",
+      node: (
+        <MetricCard
+          title="Total transaction value"
+          value={<AnimatedNumber value={k.totalTransactionValuePaise} formatter={formatINRCompact} />}
+          icon={ArrowLeftRight}
+          description={`${formatNumber(k.totalTransactionsCount)} transactions`}
+        />
+      ),
+    },
+    {
+      key: "risk",
+      node: (
+        <MetricCard
+          title="Revenue at risk"
+          value={
+            <span className="text-status-pending">
+              <AnimatedNumber value={k.revenueAtRiskPaise} formatter={formatINRCompact} />
+            </span>
+          }
+          icon={ShieldAlert}
+          description="Awaiting recovery"
+        />
+      ),
+    },
+    {
+      key: "recovered",
+      node: (
+        <MetricCard
+          title="Verified recovered revenue"
+          value={
+            <span className="text-status-recovered">
+              <AnimatedNumber value={k.verifiedRecoveredRevenuePaise} formatter={formatINRCompact} />
+            </span>
+          }
+          icon={BadgeCheck}
+          trend={recoveredTrend ?? undefined}
+          description="Captured payments only"
+        />
+      ),
+    },
+    {
+      key: "rate",
+      node: (
+        <MetricCard
+          title="Recovery rate"
+          value={<AnimatedNumber value={k.recoveryRate} formatter={formatPercent} />}
+          icon={Percent}
+          description="of at-risk revenue"
+        />
+      ),
+    },
+    {
+      key: "active",
+      node: (
+        <MetricCard
+          title="Active recovery cases"
+          value={
+            <span className="text-status-pending">
+              <AnimatedNumber value={k.activeRecoveryCases} formatter={(n) => formatNumber(Math.round(n))} />
+            </span>
+          }
+          icon={Activity}
+          description="In progress"
+        />
+      ),
+    },
+    {
+      key: "failed",
+      node: (
+        <MetricCard
+          title="Failed payments"
+          value={
+            <span className="text-status-failed">
+              <AnimatedNumber value={k.failedPaymentsCount} formatter={(n) => formatNumber(Math.round(n))} />
+            </span>
+          }
+          icon={CircleAlert}
+          description="in period"
+        />
+      ),
+    },
+  ];
+
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <MetricCard
-        title="Total transaction value"
-        value={formatINRCompact(k.totalTransactionValuePaise)}
-        icon={ArrowLeftRight}
-        description={`${formatNumber(k.totalTransactionsCount)} transactions`}
-      />
-      <MetricCard
-        title="Revenue at risk"
-        value={
-          <span className="text-status-pending">
-            {formatINRCompact(k.revenueAtRiskPaise)}
-          </span>
-        }
-        icon={ShieldAlert}
-        description="Awaiting recovery"
-      />
-      <MetricCard
-        title="Verified recovered revenue"
-        value={
-          <span className="text-status-recovered">
-            {formatINRCompact(k.verifiedRecoveredRevenuePaise)}
-          </span>
-        }
-        icon={BadgeCheck}
-        trend={recoveredTrend ?? undefined}
-        description="Captured payments only"
-      />
-      <MetricCard
-        title="Recovery rate"
-        value={formatPercent(k.recoveryRate)}
-        icon={Percent}
-        description="of at-risk revenue"
-      />
-      <MetricCard
-        title="Active recovery cases"
-        value={
-          <span className="text-status-pending">
-            {formatNumber(k.activeRecoveryCases)}
-          </span>
-        }
-        icon={Activity}
-        description="In progress"
-      />
-      <MetricCard
-        title="Failed payments"
-        value={
-          <span className="text-status-failed">
-            {formatNumber(k.failedPaymentsCount)}
-          </span>
-        }
-        icon={CircleAlert}
-        description="in period"
-      />
+      {cards.map((c, idx) => (
+        <motion.div
+          key={c.key}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: idx * 0.045, ease: EASE_OUT_EXPO }}
+        >
+          {c.node}
+        </motion.div>
+      ))}
     </div>
   );
 }

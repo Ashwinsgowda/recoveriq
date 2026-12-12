@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import { TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navItems } from "@/config/navigation";
@@ -40,15 +41,22 @@ export function AppSidebar() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
                 active
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                  ? "text-sidebar-accent-foreground"
                   : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
               )}
             >
+              {active ? (
+                <motion.span
+                  layoutId="sidebar-active-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  className="absolute inset-0 -z-10 rounded-lg bg-sidebar-accent"
+                />
+              ) : null}
               <Icon
                 className={cn(
-                  "size-4 shrink-0 transition-colors",
+                  "size-4 shrink-0 transition-transform duration-150 group-hover:scale-105",
                   active
                     ? "text-sidebar-primary"
                     : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground"
@@ -56,7 +64,11 @@ export function AppSidebar() {
               />
               {item.label}
               {active ? (
-                <span className="ml-auto size-1.5 rounded-full bg-sidebar-primary" />
+                <motion.span
+                  layoutId="sidebar-active-dot"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  className="ml-auto size-1.5 rounded-full bg-sidebar-primary"
+                />
               ) : null}
             </Link>
           );

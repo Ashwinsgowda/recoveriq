@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { DataCard } from "@/components/ui/data-card";
 import { SectionState } from "@/components/dashboard/section-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,18 +67,24 @@ export function RecoveryOpportunitiesTable({
       description="Prioritized by expected recovery value."
       className={className}
     >
-      {feedback && (
-        <div
-          className={`mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
-            feedback.ok
-              ? "border-status-recovered/30 bg-status-recovered/10 text-status-recovered"
-              : "border-status-failed/30 bg-status-failed/10 text-status-failed"
-          }`}
-        >
-          {feedback.ok ? <CheckCircle2 className="size-4 shrink-0" /> : <XCircle className="size-4 shrink-0" />}
-          <span>{feedback.msg}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {feedback && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+            className={`mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+              feedback.ok
+                ? "border-status-recovered/30 bg-status-recovered/10 text-status-recovered"
+                : "border-status-failed/30 bg-status-failed/10 text-status-failed"
+            }`}
+          >
+            {feedback.ok ? <CheckCircle2 className="size-4 shrink-0" /> : <XCircle className="size-4 shrink-0" />}
+            <span>{feedback.msg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <SectionState
         loading={loading}
@@ -116,9 +124,11 @@ export function RecoveryOpportunitiesTable({
                     <div className="flex items-center gap-2">
                       <span className="tabular-nums">{o.aiScore}%</span>
                       <span className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
-                        <span
+                        <motion.span
+                          initial={{ width: 0 }}
+                          animate={{ width: `${o.aiScore}%` }}
+                          transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
                           className="block h-full rounded-full bg-status-recovered"
-                          style={{ width: `${o.aiScore}%` }}
                         />
                       </span>
                     </div>

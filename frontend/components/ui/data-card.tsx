@@ -32,7 +32,7 @@ function DataCard({
   const showHeader = Boolean(title || description || action);
 
   return (
-    <Card className={className} {...props}>
+    <Card className={cn("transition-shadow duration-200 hover:shadow-md", className)} {...props}>
       {showHeader ? (
         <CardHeader className="flex-row items-start justify-between gap-4">
           <div className="space-y-1">

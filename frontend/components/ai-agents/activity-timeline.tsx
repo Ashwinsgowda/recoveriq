@@ -1,7 +1,8 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { motion } from "framer-motion";
+import { X } from "lucide-react";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +14,6 @@ import { AGENT_DEFINITIONS } from "@/services/ai-agents-demo-data";
 import type {
   AgentActivity,
   AgentActivityFilters,
-  AgentId,
   ActivityOutcome,
 } from "@/types/ai-agents";
 
@@ -97,13 +97,18 @@ export function ActivityTimeline({
       ) : (
         <ol className="space-y-2">
           {activities.map((act, i) => (
-            <li key={act.id}>
+            <motion.li
+              key={act.id}
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, delay: Math.min(i * 0.025, 0.22), ease: EASE_OUT_EXPO }}
+            >
               <button
                 type="button"
                 onClick={() => onSelect(act)}
                 className={cn(
-                  "w-full rounded-lg border bg-card px-4 py-3 text-left transition-colors",
-                  "hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  "w-full rounded-lg border bg-card px-4 py-3 text-left transition-all duration-150",
+                  "hover:border-primary/40 hover:bg-muted/40 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -129,7 +134,7 @@ export function ActivityTimeline({
                   {act.outputSummary.decisionLabel}
                 </p>
               </button>
-            </li>
+            </motion.li>
           ))}
         </ol>
       )}

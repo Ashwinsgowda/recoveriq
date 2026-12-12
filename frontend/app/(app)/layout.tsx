@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppHeader } from "@/components/app-header";
+import { PageTransition } from "@/components/motion/primitives";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
@@ -10,7 +11,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <AppHeader />
         <main className="flex-1">
           <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 lg:px-8">
-            {children}
+            <PageTransition>{children}</PageTransition>
           </div>
         </main>
       </div>

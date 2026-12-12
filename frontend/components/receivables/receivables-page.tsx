@@ -13,7 +13,8 @@ import { InvoiceFiltersBar } from "@/components/receivables/invoice-filters";
 import { InvoicesTable } from "@/components/receivables/invoices-table";
 import { InvoiceDrawer } from "@/components/receivables/invoice-drawer";
 import { useReceivables } from "@/hooks/use-receivables";
-import { formatINRCompact, formatNumber } from "@/lib/format";
+import { formatINRCompact } from "@/lib/format";
+import { AnimatedNumber, MotionSection } from "@/components/motion/primitives";
 import { DEMO_MODE } from "@/lib/api-client";
 import type { Invoice } from "@/types/receivables";
 
@@ -61,16 +62,16 @@ export function ReceivablesPage() {
       />
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <MotionSection className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricCard
           title="Total outstanding"
-          value={loading || !kpis ? "—" : formatINRCompact(kpis.totalOutstandingPaise)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.totalOutstandingPaise} formatter={formatINRCompact} />}
           icon={DollarSign}
           description={loading || !kpis ? undefined : `${kpis.invoiceCount} invoices`}
         />
         <MetricCard
           title="Overdue amount"
-          value={loading || !kpis ? "—" : formatINRCompact(kpis.overdueAmountPaise)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.overdueAmountPaise} formatter={formatINRCompact} />}
           icon={AlertOctagon}
           trend={kpis && kpis.overdueCount > 0
             ? { value: `${kpis.overdueCount} invoices`, direction: "down" }
@@ -78,17 +79,17 @@ export function ReceivablesPage() {
         />
         <MetricCard
           title="Due this week"
-          value={loading || !kpis ? "—" : formatINRCompact(kpis.dueThisWeekPaise)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.dueThisWeekPaise} formatter={formatINRCompact} />}
           icon={CalendarClock}
           description="Needs attention"
         />
         <MetricCard
           title="Collected this month"
-          value={loading || !kpis ? "—" : formatINRCompact(kpis.collectedPaise)}
+          value={loading || !kpis ? "—" : <AnimatedNumber value={kpis.collectedPaise} formatter={formatINRCompact} />}
           icon={TrendingUp}
           description="Verified payment records"
         />
-      </div>
+      </MotionSection>
 
       {/* Filters */}
       <InvoiceFiltersBar filters={filters} setFilters={setFilters} />

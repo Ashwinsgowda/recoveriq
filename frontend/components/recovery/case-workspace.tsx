@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import {
   X,
   Bot,
@@ -89,7 +91,13 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
   return (
     <ol className="space-y-4">
       {events.map((e, i) => (
-        <li key={e.id} className="flex gap-3">
+        <motion.li
+          key={e.id}
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.22, delay: Math.min(i * 0.035, 0.25), ease: EASE_OUT_EXPO }}
+          className="flex gap-3"
+        >
           <div className="flex flex-col items-center">
             <span className="mt-1 size-2 shrink-0 rounded-full bg-foreground/30" />
             {i < events.length - 1 ? <span className="w-px flex-1 bg-border" /> : null}
@@ -111,7 +119,7 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
               {formatDateTime(e.timestamp)} · {e.actor}
             </p>
           </div>
-        </li>
+        </motion.li>
       ))}
     </ol>
   );
@@ -134,18 +142,30 @@ function ActionBanner({
   };
   const { icon: Icon, className } = MAP[result.outcome];
   return (
-    <div className={cn("flex items-start gap-2 rounded-lg border px-4 py-3 text-sm", className)}>
-      <Icon className="mt-0.5 size-4 shrink-0" />
+    <motion.div
+      initial={{ opacity: 0, y: -8, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+      className={cn("flex items-start gap-2 rounded-lg border px-4 py-3 text-sm", className)}
+    >
+      <motion.span
+        initial={result.outcome === "success" ? { scale: 0.5, rotate: -15 } : false}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={{ type: "spring", stiffness: 420, damping: 20 }}
+      >
+        <Icon className="mt-0.5 size-4 shrink-0" />
+      </motion.span>
       <p className="flex-1">{result.message}</p>
       <button
         type="button"
         onClick={onDismiss}
-        className="shrink-0 opacity-60 hover:opacity-100"
+        className="shrink-0 opacity-60 transition-opacity hover:opacity-100"
         aria-label="Dismiss"
       >
         <X className="size-4" />
       </button>
-    </div>
+    </motion.div>
   );
 }
 
@@ -298,12 +318,14 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange, o
 
           {/* Scrollable body */}
           <div className="flex-1 space-y-6 overflow-y-auto p-6">
-            {actionResult ? (
-              <ActionBanner
-                result={actionResult}
-                onDismiss={() => setActionResult(null)}
-              />
-            ) : null}
+            <AnimatePresence>
+              {actionResult ? (
+                <ActionBanner
+                  result={actionResult}
+                  onDismiss={() => setActionResult(null)}
+                />
+              ) : null}
+            </AnimatePresence>
 
             {/* Amount hero */}
             <div className="rounded-xl border bg-muted/30 p-4">
@@ -329,16 +351,18 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange, o
                   <span className="font-semibold">{rc.mlProbability}%</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${rc.mlProbability}%` }}
+                    transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
                     className={cn(
-                      "h-full rounded-full transition-all",
+                      "h-full rounded-full",
                       rc.mlProbability >= 70
                         ? "bg-status-recovered"
                         : rc.mlProbability >= 40
                         ? "bg-status-pending"
                         : "bg-status-failed"
                     )}
-                    style={{ width: `${rc.mlProbability}%` }}
                   />
                 </div>
               </div>

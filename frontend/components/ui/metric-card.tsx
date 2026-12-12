@@ -35,13 +35,13 @@ function MetricCard({
   const TrendIcon = trend ? trendConfig[trend.direction].icon : null;
 
   return (
-    <Card className={cn("gap-0 py-0 transition-all hover:border-primary/30 hover:shadow-sm", className)} {...props}>
+    <Card className={cn("group/metric gap-0 py-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md", className)} {...props}>
       <CardHeader className="flex-row items-center justify-between gap-2 py-5">
         <CardTitle className="text-sm font-medium text-muted-foreground">
           {title}
         </CardTitle>
         {Icon ? (
-          <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-transform duration-200 group-hover/metric:scale-105 group-hover/metric:text-foreground">
             <Icon className="size-4" />
           </span>
         ) : null}

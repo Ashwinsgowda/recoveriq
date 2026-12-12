@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { AppShell } from "@/layouts/app-shell";
+import { ThemeToggle } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,15 +77,18 @@ export default function HomePage() {
       <main className="mx-auto max-w-6xl space-y-10 p-6 md:p-10">
         {/* Hero */}
         <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-card via-card to-primary/10 p-8 md:p-10">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="border-primary/30 bg-primary/10 text-primary">
-              <TrendingUp className="mr-1 size-3.5" />
-              Razorpay Buildathon · Track 03
-            </Badge>
-            <Badge variant="outline" className="gap-1.5">
-              <span className="size-2 animate-pulse rounded-full bg-status-recovered" />
-              Live Recovery Engine Active
-            </Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="border-primary/30 bg-primary/10 text-primary">
+                <TrendingUp className="mr-1 size-3.5" />
+                Razorpay Buildathon · Track 03
+              </Badge>
+              <Badge variant="outline" className="gap-1.5">
+                <span className="size-2 animate-pulse rounded-full bg-status-recovered" />
+                Live Recovery Engine Active
+              </Badge>
+            </div>
+            <ThemeToggle />
           </div>
 
           <h1 className="mt-4 max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">

@@ -1,4 +1,8 @@
+"use client";
+
+import { motion } from "framer-motion";
 import { BadgeCheck, Bot, CheckCircle2, CircleAlert, RefreshCw, type LucideIcon } from "lucide-react";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { DataCard } from "@/components/ui/data-card";
 import { SectionState } from "@/components/dashboard/section-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,11 +58,17 @@ export function RecentActivity({
         }
       >
         <ul className="divide-y">
-          {activity.map((e) => {
+          {activity.map((e, idx) => {
             const c = config[e.type];
             const Icon = c.icon;
             return (
-              <li key={e.id} className="flex gap-3 py-3">
+              <motion.li
+                key={e.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.24), ease: EASE_OUT_EXPO }}
+                className="flex gap-3 rounded-md px-1 py-3 transition-colors hover:bg-muted/30"
+              >
                 <span
                   className={cn(
                     "flex size-8 shrink-0 items-center justify-center rounded-full",
@@ -86,7 +96,7 @@ export function RecentActivity({
                     ) : null}
                   </div>
                 </div>
-              </li>
+              </motion.li>
             );
           })}
         </ul>

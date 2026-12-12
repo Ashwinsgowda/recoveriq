@@ -1,6 +1,8 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { ChevronUp, ChevronsUpDown, Eye } from "lucide-react";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { SectionState } from "@/components/dashboard/section-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -85,9 +87,11 @@ function ProbBar({ value }: { value: number }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-        <div
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${value}%` }}
+          transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
           className={cn("h-full rounded-full", color)}
-          style={{ width: `${value}%` }}
         />
       </div>
       <span className="tabular-nums text-xs">{value}%</span>
@@ -148,9 +152,12 @@ export function RecoveryCasesTable({
               </tr>
             </thead>
             <tbody className="divide-y">
-              {items.map((c) => (
-                <tr
+              {items.map((c, idx) => (
+                <motion.tr
                   key={c.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.2), ease: EASE_OUT_EXPO }}
                   className="cursor-pointer transition-colors hover:bg-muted/40"
                   onClick={() => onRowClick(c)}
                 >
@@ -180,7 +187,7 @@ export function RecoveryCasesTable({
                       <Eye />
                     </Button>
                   </td>
-                </tr>
+                </motion.tr>
               ))}
             </tbody>
           </table>

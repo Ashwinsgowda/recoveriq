@@ -1,6 +1,8 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { ChevronUp, ChevronsUpDown, Eye } from "lucide-react";
+import { EASE_OUT_EXPO } from "@/components/motion/primitives";
 import { SectionState } from "@/components/dashboard/section-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -52,7 +54,12 @@ function BalanceBar({ paid, total }: { paid: number; total: number }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-status-recovered" style={{ width: `${pct}%` }} />
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+          className="h-full rounded-full bg-status-recovered"
+        />
       </div>
       <span className="text-xs text-muted-foreground tabular-nums">{pct}%</span>
     </div>
@@ -91,10 +98,15 @@ export function InvoicesTable({
               </tr>
             </thead>
             <tbody className="divide-y">
-              {items.map((inv) => (
-                <tr key={inv.id}
+              {items.map((inv, idx) => (
+                <motion.tr
+                  key={inv.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.2), ease: EASE_OUT_EXPO }}
                   className="cursor-pointer transition-colors hover:bg-muted/40"
-                  onClick={() => onRowClick(inv)}>
+                  onClick={() => onRowClick(inv)}
+                >
                   <td className="py-3 pr-4">
                     <div className="font-mono text-xs font-medium">{inv.invoiceNumber}</div>
                     <div className="text-xs text-muted-foreground">{inv.id}</div>
@@ -122,7 +134,7 @@ export function InvoicesTable({
                       <Eye />
                     </Button>
                   </td>
-                </tr>
+                </motion.tr>
               ))}
             </tbody>
           </table>

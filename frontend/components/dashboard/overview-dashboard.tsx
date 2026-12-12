@@ -13,6 +13,7 @@ import { RecoveryOutcomeChart } from "@/components/dashboard/recovery-outcome-ch
 import { RecoveryOpportunitiesTable } from "@/components/dashboard/recovery-opportunities-table";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { BatchRecoveryDialog } from "@/components/recovery/batch-recovery-dialog";
+import { MotionSection } from "@/components/motion/primitives";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { DEMO_MODE } from "@/lib/api-client";
 import { DEMO_RANGE } from "@/services/demo-data";
@@ -93,7 +94,7 @@ export function OverviewDashboard() {
         messages are tracked separately and never counted as recovered.
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <MotionSection delay={0.05} className="grid gap-6 lg:grid-cols-3">
         <RecoveryTrendChart
           data={data}
           loading={loading}
@@ -107,9 +108,9 @@ export function OverviewDashboard() {
           error={error}
           onRetry={refetch}
         />
-      </div>
+      </MotionSection>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <MotionSection delay={0.1} className="grid gap-6 lg:grid-cols-3">
         <RecoveryOutcomeChart
           data={data}
           loading={loading}
@@ -123,14 +124,16 @@ export function OverviewDashboard() {
           onRetry={refetch}
           className="lg:col-span-2"
         />
-      </div>
+      </MotionSection>
 
-      <RecentActivity
-        data={data}
-        loading={loading}
-        error={error}
-        onRetry={refetch}
-      />
+      <MotionSection delay={0.14}>
+        <RecentActivity
+          data={data}
+          loading={loading}
+          error={error}
+          onRetry={refetch}
+        />
+      </MotionSection>
 
       <BatchRecoveryDialog
         open={batchOpen}

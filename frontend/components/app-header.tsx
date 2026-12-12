@@ -16,6 +16,7 @@ import {
 import { navItems } from "@/config/navigation";
 import { MobileNav } from "@/components/mobile-nav";
 import { ProfileMenu } from "@/components/profile-menu";
+import { ThemeToggle } from "@/components/theme-provider";
 import { DEMO_MODE, apiGet } from "@/lib/api-client";
 import { formatINRCompact, formatRelative } from "@/lib/format";
 import type { DashboardData } from "@/types/dashboard";
@@ -140,6 +141,8 @@ export function AppHeader() {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <ThemeToggle />
 
         <ProfileMenu />
       </div>
