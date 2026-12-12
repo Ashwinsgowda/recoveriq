@@ -7,6 +7,7 @@ import { DataCard } from "@/components/ui/data-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AgentCards } from "@/components/ai-agents/agent-cards";
+import { MlBenchmarkPanel } from "@/components/ai-agents/ml-benchmark-panel";
 import { ActivityTimeline } from "@/components/ai-agents/activity-timeline";
 import { ActivityDetailPanel } from "@/components/ai-agents/activity-detail-panel";
 import { useAiAgents } from "@/hooks/use-ai-agents";
@@ -48,6 +49,9 @@ export function AiAgentsPage() {
         </h2>
         <AgentCards states={states} loading={loading} />
       </section>
+
+      {/* ML Engineering Lab: Multi-model benchmark, Cost Curve, SHAP & Failure Analysis */}
+      <MlBenchmarkPanel />
 
       {/* Activity timeline */}
       <DataCard

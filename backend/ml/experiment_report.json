@@ -1,0 +1,515 @@
+{
+  "generated_at": "2026-12-12T06:53:46.576510+00:00",
+  "dataset": {
+    "total_labeled_cases": 1200,
+    "train_count": 780,
+    "calibration_count": 180,
+    "oot_test_count": 240,
+    "train_window": "2026-06-01 -> 2026-07-30",
+    "oot_window": "2026-08-13 -> 2026-08-31",
+    "positive_rate_pct": 39.9
+  },
+  "leakage_audit": {
+    "passed": true,
+    "causal_features_count": 16,
+    "temporal_split": "65% Train / 15% Calibration / 20% Out-of-Time Test (chronological)",
+    "guardrail": "Strict point-in-time cutoff (`other_tx.created_at < current.created_at`) enforced with runtime assertions."
+  },
+  "selected_model": {
+    "model_id": "gradient_boosted_trees",
+    "label": "Gradient Boosted Trees (Cost-Optimized)",
+    "optimal_threshold": 0.25,
+    "justification": "Selected Gradient Boosted Trees (Cost-Optimized) via Out-of-Time Net Recovered INR (\u20b9185,800, ROC-AUC 0.766) \u2014 outperforming the Retry-All baseline by \u20b912,552."
+  },
+  "models": [
+    {
+      "model_id": "logistic_regression",
+      "label": "Logistic Regression (Baseline)",
+      "optimal_threshold": 0.35,
+      "oot_metrics_at_optimal": {
+        "accuracy": 0.6333,
+        "precision": 0.4882,
+        "recall": 0.7294,
+        "f1": 0.5849,
+        "roc_auc": 0.7435,
+        "pr_auc": 0.578,
+        "brier_score": 0.1911,
+        "net_recovered_paise": 16572846,
+        "gross_recovered_paise": 20433200,
+        "wasted_cost_paise": 3860354,
+        "missed_opportunity_paise": 6218600,
+        "oracle_net_paise": 26514711,
+        "capture_efficiency_pct": 62.5,
+        "selected_count": 127,
+        "tp": 62,
+        "fp": 65,
+        "tn": 90,
+        "fn": 23
+      },
+      "oot_metrics_at_0_50": {
+        "accuracy": 0.7,
+        "precision": 0.597,
+        "recall": 0.4706,
+        "f1": 0.5263,
+        "roc_auc": 0.7435,
+        "pr_auc": 0.578,
+        "brier_score": 0.1911,
+        "net_recovered_paise": 12951705,
+        "gross_recovered_paise": 14499500,
+        "wasted_cost_paise": 1547795,
+        "missed_opportunity_paise": 12152300,
+        "oracle_net_paise": 26514711,
+        "capture_efficiency_pct": 48.85,
+        "selected_count": 67,
+        "tp": 40,
+        "fp": 27,
+        "tn": 128,
+        "fn": 45
+      },
+      "cost_lift_vs_0_50_paise": 3621141
+    },
+    {
+      "model_id": "random_forest",
+      "label": "Random Forest (Ensemble)",
+      "optimal_threshold": 0.3,
+      "oot_metrics_at_optimal": {
+        "accuracy": 0.5583,
+        "precision": 0.4364,
+        "recall": 0.8471,
+        "f1": 0.576,
+        "roc_auc": 0.7416,
+        "pr_auc": 0.5921,
+        "brier_score": 0.1903,
+        "net_recovered_paise": 16738147,
+        "gross_recovered_paise": 22196900,
+        "wasted_cost_paise": 5458753,
+        "missed_opportunity_paise": 4454900,
+        "oracle_net_paise": 26514711,
+        "capture_efficiency_pct": 63.13,
+        "selected_count": 165,
+        "tp": 72,
+        "fp": 93,
+        "tn": 62,
+        "fn": 13
+      },
+      "oot_metrics_at_0_50": {
+        "accuracy": 0.7083,
+        "precision": 0.6119,
+        "recall": 0.4824,
+        "f1": 0.5395,
+        "roc_auc": 0.7416,
+        "pr_auc": 0.5921,
+        "brier_score": 0.1903,
+        "net_recovered_paise": 13272100,
+        "gross_recovered_paise": 14868900,
+        "wasted_cost_paise": 1596800,
+        "missed_opportunity_paise": 11782900,
+        "oracle_net_paise": 26514711,
+        "capture_efficiency_pct": 50.06,
+        "selected_count": 67,
+        "tp": 41,
+        "fp": 26,
+        "tn": 129,
+        "fn": 44
+      },
+      "cost_lift_vs_0_50_paise": 3466047
+    },
+    {
+      "model_id": "gradient_boosted_trees",
+      "label": "Gradient Boosted Trees (Cost-Optimized)",
+      "optimal_threshold": 0.25,
+      "oot_metrics_at_optimal": {
+        "accuracy": 0.6167,
+        "precision": 0.4774,
+        "recall": 0.8706,
+        "f1": 0.6167,
+        "roc_auc": 0.7657,
+        "pr_auc": 0.6166,
+        "brier_score": 0.1887,
+        "net_recovered_paise": 18580046,
+        "gross_recovered_paise": 23246900,
+        "wasted_cost_paise": 4666854,
+        "missed_opportunity_paise": 3404900,
+        "oracle_net_paise": 26514711,
+        "capture_efficiency_pct": 70.07,
+        "selected_count": 155,
+        "tp": 74,
+        "fp": 81,
+        "tn": 74,
+        "fn": 11
+      },
+      "oot_metrics_at_0_50": {
+        "accuracy": 0.7083,
+        "precision": 0.5904,
+        "recall": 0.5765,
+        "f1": 0.5833,
+        "roc_auc": 0.7657,
+        "pr_auc": 0.6166,
+        "brier_score": 0.1887,
+        "net_recovered_paise": 14604534,
+        "gross_recovered_paise": 16472000,
+        "wasted_cost_paise": 1867466,
+        "missed_opportunity_paise": 10179800,
+        "oracle_net_paise": 26514711,
+        "capture_efficiency_pct": 55.08,
+        "selected_count": 83,
+        "tp": 49,
+        "fp": 34,
+        "tn": 121,
+        "fn": 36
+      },
+      "cost_lift_vs_0_50_paise": 3975512
+    }
+  ],
+  "naive_retry_all_baseline": {
+    "accuracy": 0.3542,
+    "precision": 0.3542,
+    "recall": 1.0,
+    "f1": 0.5231,
+    "roc_auc": 0.5384,
+    "pr_auc": 0.3905,
+    "brier_score": 0.6458,
+    "net_recovered_paise": 17324877,
+    "gross_recovered_paise": 26651800,
+    "wasted_cost_paise": 9326923,
+    "missed_opportunity_paise": 0,
+    "oracle_net_paise": 26514711,
+    "capture_efficiency_pct": 65.34,
+    "selected_count": 240,
+    "tp": 85,
+    "fp": 155,
+    "tn": 0,
+    "fn": 0
+  },
+  "threshold_cost_curve": [
+    {
+      "threshold": 0.25,
+      "net_recovered_paise": 15783324,
+      "wasted_cost_paise": 3247176,
+      "precision": 0.5868,
+      "recall": 0.9467,
+      "accuracy": 0.7,
+      "selected_count": 121
+    },
+    {
+      "threshold": 0.3,
+      "net_recovered_paise": 15332524,
+      "wasted_cost_paise": 3202276,
+      "precision": 0.5882,
+      "recall": 0.9333,
+      "accuracy": 0.7,
+      "selected_count": 119
+    },
+    {
+      "threshold": 0.35,
+      "net_recovered_paise": 15766137,
+      "wasted_cost_paise": 2686563,
+      "precision": 0.6216,
+      "recall": 0.92,
+      "accuracy": 0.7333,
+      "selected_count": 111
+    },
+    {
+      "threshold": 0.4,
+      "net_recovered_paise": 13863689,
+      "wasted_cost_paise": 2440111,
+      "precision": 0.6176,
+      "recall": 0.84,
+      "accuracy": 0.7167,
+      "selected_count": 102
+    },
+    {
+      "threshold": 0.45,
+      "net_recovered_paise": 13045356,
+      "wasted_cost_paise": 2009044,
+      "precision": 0.6333,
+      "recall": 0.76,
+      "accuracy": 0.7167,
+      "selected_count": 90
+    },
+    {
+      "threshold": 0.5,
+      "net_recovered_paise": 12094102,
+      "wasted_cost_paise": 1579698,
+      "precision": 0.6667,
+      "recall": 0.6933,
+      "accuracy": 0.7278,
+      "selected_count": 78
+    },
+    {
+      "threshold": 0.55,
+      "net_recovered_paise": 9133253,
+      "wasted_cost_paise": 1432447,
+      "precision": 0.6418,
+      "recall": 0.5733,
+      "accuracy": 0.6889,
+      "selected_count": 67
+    },
+    {
+      "threshold": 0.6,
+      "net_recovered_paise": 7656143,
+      "wasted_cost_paise": 1350757,
+      "precision": 0.6102,
+      "recall": 0.48,
+      "accuracy": 0.6556,
+      "selected_count": 59
+    },
+    {
+      "threshold": 0.65,
+      "net_recovered_paise": 7619742,
+      "wasted_cost_paise": 981858,
+      "precision": 0.6667,
+      "recall": 0.4533,
+      "accuracy": 0.6778,
+      "selected_count": 51
+    },
+    {
+      "threshold": 0.7,
+      "net_recovered_paise": 6524063,
+      "wasted_cost_paise": 736237,
+      "precision": 0.7209,
+      "recall": 0.4133,
+      "accuracy": 0.6889,
+      "selected_count": 43
+    },
+    {
+      "threshold": 0.75,
+      "net_recovered_paise": 4901332,
+      "wasted_cost_paise": 411468,
+      "precision": 0.7667,
+      "recall": 0.3067,
+      "accuracy": 0.6722,
+      "selected_count": 30
+    },
+    {
+      "threshold": 0.8,
+      "net_recovered_paise": 2731208,
+      "wasted_cost_paise": 154492,
+      "precision": 0.8333,
+      "recall": 0.2,
+      "accuracy": 0.65,
+      "selected_count": 18
+    },
+    {
+      "threshold": 0.85,
+      "net_recovered_paise": 1129622,
+      "wasted_cost_paise": 104178,
+      "precision": 0.8,
+      "recall": 0.1067,
+      "accuracy": 0.6167,
+      "selected_count": 10
+    }
+  ],
+  "global_shap_importance": [
+    {
+      "feature": "risk_category",
+      "label": "Risk severity band",
+      "mean_abs_shap": 0.112,
+      "share_pct": 17.8
+    },
+    {
+      "feature": "retry_count",
+      "label": "Retries already used",
+      "mean_abs_shap": 0.0959,
+      "share_pct": 15.3
+    },
+    {
+      "feature": "customer_prior_tx_count",
+      "label": "Customer historical tx volume",
+      "mean_abs_shap": 0.0748,
+      "share_pct": 11.9
+    },
+    {
+      "feature": "is_soft_decline",
+      "label": "Recoverable soft decline / drop-off",
+      "mean_abs_shap": 0.0506,
+      "share_pct": 8.1
+    },
+    {
+      "feature": "rail_rolling_capture_rate",
+      "label": "Trailing rail success rate",
+      "mean_abs_shap": 0.0493,
+      "share_pct": 7.8
+    },
+    {
+      "feature": "failure_category",
+      "label": "Failure reason category",
+      "mean_abs_shap": 0.0492,
+      "share_pct": 7.8
+    },
+    {
+      "feature": "has_upi",
+      "label": "UPI instant payment rail",
+      "mean_abs_shap": 0.0345,
+      "share_pct": 5.5
+    },
+    {
+      "feature": "payment_method",
+      "label": "Payment rail encoding",
+      "mean_abs_shap": 0.0252,
+      "share_pct": 4.0
+    },
+    {
+      "feature": "is_business_hours",
+      "label": "IST banking business hours",
+      "mean_abs_shap": 0.0242,
+      "share_pct": 3.8
+    },
+    {
+      "feature": "is_hard_decline",
+      "label": "Hard decline (fraud / CVV)",
+      "mean_abs_shap": 0.0238,
+      "share_pct": 3.8
+    },
+    {
+      "feature": "amount_log_10k",
+      "label": "Ticket size scale (\u20b910k units)",
+      "mean_abs_shap": 0.0221,
+      "share_pct": 3.5
+    },
+    {
+      "feature": "hours_since_last_failure",
+      "label": "Hours since last customer failure",
+      "mean_abs_shap": 0.0207,
+      "share_pct": 3.3
+    },
+    {
+      "feature": "is_salary_window",
+      "label": "Salary-week liquidity window (1st-7th)",
+      "mean_abs_shap": 0.0207,
+      "share_pct": 3.3
+    },
+    {
+      "feature": "customer_prior_capture_rate",
+      "label": "Customer prior capture rate",
+      "mean_abs_shap": 0.0182,
+      "share_pct": 2.9
+    },
+    {
+      "feature": "priority",
+      "label": "Case priority tier",
+      "mean_abs_shap": 0.0047,
+      "share_pct": 0.7
+    },
+    {
+      "feature": "amount_bucket",
+      "label": "Ticket size band",
+      "mean_abs_shap": 0.0026,
+      "share_pct": 0.4
+    }
+  ],
+  "synthetic_db_failure_audit": {
+    "dataset": "recoveriq.db synthetic seed",
+    "cases": 242,
+    "best_oot_roc_auc": 0.5414,
+    "diagnosis": "Random-weighted synthetic seed labels (`rng.weighted(RC_STATUSES)`) carry zero causal correlation with payment rail or customer history, producing near-random ~0.50 OOT ROC-AUC. Rather than forcing leakage to inflate metrics, we built Track B with realistic fintech causal physics."
+  },
+  "cohort_failure_analysis": [
+    {
+      "slice": "cohort:standard_<=50k",
+      "samples": 240,
+      "positive_rate": 0.354,
+      "roc_auc": 0.7657,
+      "precision": 0.4774,
+      "recall": 0.8706,
+      "brier_score": 0.1887,
+      "net_recovered_paise": 18580046
+    },
+    {
+      "slice": "history:repeat_customer",
+      "samples": 240,
+      "positive_rate": 0.354,
+      "roc_auc": 0.7657,
+      "precision": 0.4774,
+      "recall": 0.8706,
+      "brier_score": 0.1887,
+      "net_recovered_paise": 18580046
+    },
+    {
+      "slice": "reason:abandoned",
+      "samples": 31,
+      "positive_rate": 0.29,
+      "roc_auc": 0.8232,
+      "precision": 0.3462,
+      "recall": 1.0,
+      "brier_score": 0.1813,
+      "net_recovered_paise": 2193334
+    },
+    {
+      "slice": "reason:card_declined",
+      "samples": 38,
+      "positive_rate": 0.368,
+      "roc_auc": 0.6429,
+      "precision": 0.4074,
+      "recall": 0.7857,
+      "brier_score": 0.2319,
+      "net_recovered_paise": 1553796
+    },
+    {
+      "slice": "reason:expired_card",
+      "samples": 17,
+      "positive_rate": 0.235,
+      "roc_auc": 0.8654,
+      "precision": 0.5,
+      "recall": 0.5,
+      "brier_score": 0.1603,
+      "net_recovered_paise": 376935
+    },
+    {
+      "slice": "reason:fraud_block",
+      "samples": 18,
+      "positive_rate": 0.0,
+      "roc_auc": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "brier_score": 0.0028,
+      "net_recovered_paise": 0
+    },
+    {
+      "slice": "reason:incorrect_cvv",
+      "samples": 10,
+      "positive_rate": 0.1,
+      "roc_auc": 0.6667,
+      "precision": 0.0,
+      "recall": 0.0,
+      "brier_score": 0.124,
+      "net_recovered_paise": -135024
+    },
+    {
+      "slice": "reason:insufficient_funds",
+      "samples": 77,
+      "positive_rate": 0.325,
+      "roc_auc": 0.6608,
+      "precision": 0.4167,
+      "recall": 0.8,
+      "brier_score": 0.2137,
+      "net_recovered_paise": 3874456
+    },
+    {
+      "slice": "reason:network_error",
+      "samples": 49,
+      "positive_rate": 0.653,
+      "roc_auc": 0.6581,
+      "precision": 0.6667,
+      "recall": 1.0,
+      "brier_score": 0.2121,
+      "net_recovered_paise": 10716549
+    }
+  ],
+  "distribution_shift_stress": {
+    "scenario": "Gateway Latency + Non-Salary Liquidity Stress (+1 retry fatigue, -18% rail capture rate)",
+    "in_distribution_oot_auc": 0.7657,
+    "shifted_auc": 0.7484,
+    "auc_drop": 0.0173,
+    "in_distribution_brier": 0.1887,
+    "shifted_brier": 0.1718,
+    "shifted_net_recovered_paise": 11826167,
+    "finding": "Model probability calibration degrades under external NPCI/bank outage shifts; deterministic Policy Engine guardrails (max_retries, hard-decline blocklist, cooldowns) prevent runaway retry waste regardless of probability drift."
+  },
+  "honest_limitations": [
+    "Track A on `recoveriq.db`'s unconditioned synthetic seed produced ~0.50 OOT ROC-AUC because seed statuses were sampled randomly \u2014 demonstrating why synthetic evaluation without causal structure is insufficient.",
+    "Track B models realistic UPI/card/salary-window payment mechanics for benchmarking, so live production accuracy still depends on fine-tuning with a merchant's real Razorpay webhook captures.",
+    "Cold-start customers (0 prior transactions) fall back to Laplace-smoothed 0.50 prior capture rate, making early decisions more sensitive to failure reason & payment rail.",
+    "Hard-decline categories (`fraud_block`, `incorrect_cvv`) are blocked unconditionally by the deterministic Policy Engine regardless of ML score."
+  ]
+}

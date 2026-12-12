@@ -29,6 +29,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { RecoveryStatusBadge } from "@/components/recovery/recovery-status-badge";
 import { PriorityBadge } from "@/components/recovery/priority-badge";
 import { QrPaymentModal } from "@/components/payments/qr-payment-modal";
+import { ShapExplanationPanel } from "@/components/recovery/shap-explanation-panel";
 import { submitAction } from "@/services/recovery-service";
 import { DEMO_MODE } from "@/lib/api-client";
 import { submitRecoveryAction } from "@/lib/api-services/recovery-api";
@@ -370,6 +371,9 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange, o
                 ))}
               </div>
             </section>
+
+            {/* Causal SHAP Attribution & Cost-Benefit Optimization */}
+            <ShapExplanationPanel caseId={rc.id} />
 
             {/* 1. Transaction details */}
             <section>
