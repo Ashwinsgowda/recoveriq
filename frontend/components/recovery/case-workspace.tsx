@@ -6,7 +6,6 @@ import {
   Bot,
   ShieldCheck,
   Zap,
-  Clock,
   CheckCircle2,
   XCircle,
   AlertTriangle,
@@ -15,6 +14,8 @@ import {
   ChevronDown,
   ChevronUp,
   QrCode,
+  Languages,
+  Repeat,
 } from "lucide-react";
 import {
   Dialog,
@@ -177,6 +178,24 @@ const CONFIRM_CONFIG: Record<
     confirmLabel: "Stop recovery",
     variant:      "danger",
   },
+  hinglish_outreach: {
+    title:        "Dispatch Hinglish Voice / WhatsApp nudge?",
+    description:  "Sends a localized Hinglish payment recovery script with UPI QR link, gated by customer consent & reminder caps.",
+    confirmLabel: "Send Hinglish nudge",
+    variant:      "default",
+  },
+  mandate_retry: {
+    title:        "Execute Mandate Retry Sequencer?",
+    description:  "Triggers a policy-bounded smart retry aligned with NPCI/bank health windows.",
+    confirmLabel: "Run Mandate Retry",
+    variant:      "default",
+  },
+  checkout_nudge: {
+    title:        "Send Checkout Drop-off Recovery link?",
+    description:  "Dispatches a single-use UPI checkout recovery prompt to complete the abandoned payment.",
+    confirmLabel: "Send checkout link",
+    variant:      "default",
+  },
 };
 
 // ---- Main component ----
@@ -324,6 +343,34 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange, o
               </div>
             </div>
 
+            {/* Bounded 5-stage workflow stepper */}
+            <section className="rounded-xl border bg-muted/20 p-3">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Bounded Recovery Pipeline
+              </p>
+              <div className="grid grid-cols-5 gap-1.5 text-center text-[11px]">
+                {[
+                  { label: "Detected", done: true },
+                  { label: "Diagnosed", done: Boolean(diag) },
+                  { label: "Policy Gate", done: Boolean(policy?.eligible) },
+                  { label: "Intervened", done: ["approved", "executing", "recovered"].includes(rc.status) },
+                  { label: "Captured", done: rc.status === "recovered" },
+                ].map((step) => (
+                  <div
+                    key={step.label}
+                    className={cn(
+                      "rounded-md border px-1.5 py-1.5 font-medium",
+                      step.done
+                        ? "border-status-recovered/40 bg-status-recovered/10 text-status-recovered"
+                        : "bg-background text-muted-foreground",
+                    )}
+                  >
+                    {step.label}
+                  </div>
+                ))}
+              </div>
+            </section>
+
             {/* 1. Transaction details */}
             <section>
               <SectionTitle>1 · Transaction details</SectionTitle>
@@ -410,6 +457,41 @@ export function CaseWorkspace({ recoveryCase: initialCase, open, onOpenChange, o
                         {diag.isDemoResponse ? "demo response" : "live model"}
                       </p>
                     </div>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* Hinglish Voice & WhatsApp Recovery Card */}
+            {rc.status !== "recovered" && rc.status !== "ineligible" && rc.status !== "stopped" ? (
+              <section>
+                <div className="mb-3 flex items-center gap-2">
+                  <SectionTitle>Hinglish Voice / WhatsApp Intervention</SectionTitle>
+                  <Languages className="mb-3 size-4 text-primary" aria-hidden />
+                </div>
+                <div className="rounded-lg border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
+                  <p className="text-xs italic text-foreground/90">
+                    &ldquo;Namaste {rc.customerName.split(" ")[0]} ji, RecoverIQ merchant ki taraf se reminder hai — aapka {formatINR(rc.amountPaise)} ka payment ({rc.failureCategoryLabel.toLowerCase()}) complete nahi ho paya tha. Neeche diye Razorpay UPI link se 10 second mein pay kar sakte hain.&rdquo;
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={actionLoading}
+                      onClick={() => setPendingAction("hinglish_outreach")}
+                    >
+                      <Languages className="size-3.5" />
+                      Dispatch Hinglish Nudge
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={actionLoading}
+                      onClick={() => setPendingAction("mandate_retry")}
+                    >
+                      <Repeat className="size-3.5" />
+                      Mandate Retry Sequencer
+                    </Button>
                   </div>
                 </div>
               </section>

@@ -418,6 +418,25 @@ class TestRecoveryCases:
         kinds = [ev["kind"] for ev in body["updatedCase"]["timeline"]]
         assert "verified_capture" in kinds
 
+    def test_hinglish_outreach_and_batch_recovery_with_stopping_rules(self, client):
+        r_batch = client.post(
+            "/api/recovery-cases/batch",
+            json={
+                "maxCases": 5,
+                "minProbability": 60,
+                "autoApprove": True,
+                "respectStoppingRules": True,
+                "channel": "auto",
+            },
+        )
+        assert r_batch.status_code == 200
+        b = r_batch.json()
+        assert b["evaluatedCount"] <= 5
+        assert b["recoveredCount"] + b["stoppedCount"] + b["failedCount"] == b["evaluatedCount"]
+        assert isinstance(b["totalRecoveredPaise"], int)
+        assert len(b["stoppingRulesApplied"]) >= 1
+        assert b["batchAuditId"]
+
     def test_action_on_recovered_case_rejected(self, client):
         # A recovered case should not be approvable or executable.
         d = client.get("/api/recovery-cases", params={"status": "recovered", "pageSize": 5}).json()

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navItems } from "@/config/navigation";
+import { DEMO_MODE } from "@/lib/api-client";
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
@@ -64,8 +65,15 @@ export function AppSidebar() {
 
       <div className="border-t border-sidebar-border p-3">
         <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs">
-          <span className="size-2 rounded-full bg-status-pending" />
-          <span className="text-sidebar-foreground/60">Test environment</span>
+          <span
+            className={cn(
+              "size-2 rounded-full",
+              DEMO_MODE ? "bg-status-pending" : "animate-pulse bg-status-recovered"
+            )}
+          />
+          <span className="text-sidebar-foreground/70">
+            {DEMO_MODE ? "Demo mode" : "Live recovery engine"}
+          </span>
         </div>
       </div>
     </aside>

@@ -13,6 +13,8 @@ from app.schemas.common import ErrorResponse
 from app.schemas.recovery import (
     ActionRequest,
     ActionResponse,
+    BatchRecoveryRequest,
+    BatchRecoveryResponse,
     RecoveryCaseOut,
     RecoveryCasePageOut,
     RecoveryCaseQuery,
@@ -24,6 +26,7 @@ from app.services.recovery_service import (
     execute_recovery_action,
     get_recovery_case,
     list_recovery_cases,
+    run_batch_recovery,
 )
 
 router = APIRouter(prefix="/api", tags=["Recovery Cases"])
@@ -61,6 +64,22 @@ def list_cases(
         sort_dir=sort_dir,
     )
     return list_recovery_cases(db, merchant.id, q)
+
+
+@router.post(
+    "/recovery-cases/batch",
+    response_model=BatchRecoveryResponse,
+    response_model_by_alias=True,
+    summary="Execute bounded batch recovery with stopping rules and audit trail",
+    responses={503: {"model": ErrorResponse}},
+)
+def batch_recovery(
+    req: BatchRecoveryRequest,
+    dry_run: bool = Query(default=False, alias="dryRun"),
+    db: Session = Depends(get_db),
+) -> BatchRecoveryResponse:
+    merchant = get_demo_merchant(db)
+    return run_batch_recovery(db, merchant.id, req, dry_run=dry_run)
 
 
 @router.get(

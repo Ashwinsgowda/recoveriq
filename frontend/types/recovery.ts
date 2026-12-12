@@ -20,7 +20,10 @@ export type RecoveryAction =
   | "analyse"
   | "approve"
   | "execute"
-  | "stop";
+  | "stop"
+  | "hinglish_outreach"
+  | "mandate_retry"
+  | "checkout_nudge";
 
 export type TimelineEventKind =
   | "case_opened"
@@ -125,4 +128,34 @@ export interface ActionResult {
   message: string;
   updatedCase?: RecoveryCase;
   errorCode?: string;
+}
+
+export interface BatchRecoveryRequest {
+  maxCases: number;
+  minProbability: number;
+  autoApprove: boolean;
+  respectStoppingRules: boolean;
+  channel: "auto" | "hinglish_voice";
+}
+
+export interface BatchCaseResult {
+  caseId: string;
+  customerName: string;
+  amountPaise: number;
+  mlProbability: number;
+  intervention: string;
+  outcome: "recovered" | "stopped" | "failed" | "skipped";
+  reason: string;
+  recoveredPaise: number;
+}
+
+export interface BatchRecoveryResponse {
+  evaluatedCount: number;
+  recoveredCount: number;
+  stoppedCount: number;
+  failedCount: number;
+  totalRecoveredPaise: number;
+  batchAuditId: string;
+  stoppingRulesApplied: string[];
+  results: BatchCaseResult[];
 }

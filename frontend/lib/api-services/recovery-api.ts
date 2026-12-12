@@ -1,6 +1,8 @@
 import { apiGet, apiPost, type PaginatedResponse } from "@/lib/api-client";
 import type {
   ActionResult,
+  BatchRecoveryRequest,
+  BatchRecoveryResponse,
   RecoveryAction,
   RecoveryCase,
   RecoveryCaseFilters,
@@ -49,5 +51,14 @@ export function submitRecoveryAction(
     `/api/recovery-cases/${caseId}/action`,
     { action },
     { dryRun },
+  );
+}
+
+export function runBatchRecoveryApi(
+  payload: BatchRecoveryRequest,
+): Promise<BatchRecoveryResponse> {
+  return apiPost<BatchRecoveryResponse>(
+    "/api/recovery-cases/batch",
+    payload,
   );
 }

@@ -68,10 +68,13 @@ class RecommendedAction(str, Enum):
 
 
 class RecoveryActionType(str, Enum):
-    analyse = "analyse"
-    approve = "approve"
-    execute = "execute"
-    stop    = "stop"
+    analyse           = "analyse"
+    approve           = "approve"
+    execute           = "execute"
+    stop              = "stop"
+    hinglish_outreach = "hinglish_outreach"
+    mandate_retry     = "mandate_retry"
+    checkout_nudge    = "checkout_nudge"
 
 
 class ActionOutcome(str, Enum):
@@ -195,6 +198,38 @@ class ActionResponse(CamelModel):
     message: str
     updated_case: Optional[RecoveryCaseOut] = None
     error_code: Optional[str] = None
+
+
+class BatchRecoveryRequest(CamelModel):
+    """POST /api/recovery-cases/batch request body."""
+    max_cases: int = Field(default=10, ge=1, le=50)
+    min_probability: int = Field(default=60, ge=0, le=100)
+    auto_approve: bool = Field(default=True)
+    respect_stopping_rules: bool = Field(default=True)
+    channel: str = Field(default="auto")
+
+
+class BatchCaseResultOut(CamelModel):
+    case_id: str
+    customer_name: str
+    amount_paise: Paise
+    ml_probability: int
+    intervention: str
+    outcome: str   # recovered | stopped | failed | skipped
+    reason: str
+    recovered_paise: Paise = 0
+
+
+class BatchRecoveryResponse(CamelModel):
+    """Measured batch recovery report with stopping rules & audit trail."""
+    evaluated_count: int = Field(ge=0)
+    recovered_count: int = Field(ge=0)
+    stopped_count: int = Field(ge=0)
+    failed_count: int = Field(ge=0)
+    total_recovered_paise: Paise
+    batch_audit_id: str
+    stopping_rules_applied: list[str]
+    results: list[BatchCaseResultOut]
 
 
 # ── Query params ─────────────────────────────────────────────────────────────

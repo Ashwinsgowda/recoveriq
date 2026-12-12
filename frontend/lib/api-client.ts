@@ -11,13 +11,12 @@
  */
 
 const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "") ||
-  "http://127.0.0.1:8000";
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "") ?? "";
 
-// Default to demo mode when NEXT_PUBLIC_DEMO_MODE is not explicitly "false"
-// so static/Vercel deployments without a live backend work out of the box.
+// Live API mode by default (hits NEXT_PUBLIC_API_BASE_URL if set, otherwise
+// same-origin Next.js API routes). Set NEXT_PUBLIC_DEMO_MODE=true for offline stubs.
 export const DEMO_MODE =
-  process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+  process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 /** Request timeout in milliseconds (default 15 s). */
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -62,14 +61,16 @@ async function request<T>(
   body?: unknown,
   params?: Record<string, string | number | boolean | undefined>,
 ): Promise<T> {
-  const url = new URL(`${BASE_URL}${path}`);
+  const searchParams = new URLSearchParams();
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined && v !== "" && v !== null) {
-        url.searchParams.set(k, String(v));
+        searchParams.set(k, String(v));
       }
     }
   }
+  const qs = searchParams.toString();
+  const targetUrl = `${BASE_URL}${path}${qs ? `?${qs}` : ""}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -85,7 +86,7 @@ async function request<T>(
 
   let res: Response;
   try {
-    res = await fetch(url.toString(), init);
+    res = await fetch(targetUrl, init);
   } catch (err) {
     clearTimeout(timer);
     if ((err as Error).name === "AbortError") {

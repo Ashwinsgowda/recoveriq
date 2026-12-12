@@ -103,10 +103,13 @@ export async function submitAction(
 
   if (demoMode) {
     const dryRunMessages: Record<RecoveryAction, string> = {
-      analyse:  "Dry run: AI analysis would be queued. No real API call made.",
-      approve:  "Dry run: Policy approval would be recorded. No real API call made.",
-      execute:  "Dry run: Recovery execution would be submitted to the payment gateway. No real API call made.",
-      stop:     "Dry run: Recovery would be halted. No real API call made.",
+      analyse:           "Dry run: AI analysis would be queued. No real API call made.",
+      approve:           "Dry run: Policy approval would be recorded. No real API call made.",
+      execute:           "Dry run: Recovery execution would be submitted to the payment gateway. No real API call made.",
+      stop:              "Dry run: Recovery would be halted. No real API call made.",
+      hinglish_outreach: "Dry run: Hinglish WhatsApp/Voice outreach would be queued. No real API call made.",
+      mandate_retry:     "Dry run: Mandate retry window would be queued. No real API call made.",
+      checkout_nudge:    "Dry run: Checkout drop-off UPI nudge would be queued. No real API call made.",
     };
     return { outcome: "dry_run", message: dryRunMessages[action] };
   }

@@ -1,11 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { DataCard } from "@/components/ui/data-card";
 import { SectionState } from "@/components/dashboard/section-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { submitRecoveryAction } from "@/lib/api-services/recovery-api";
+import { DEMO_MODE } from "@/lib/api-client";
 import { formatINR, formatINRCompact } from "@/lib/format";
 import type { DashboardData, RecoveryOpportunity } from "@/types/dashboard";
 
@@ -27,6 +30,34 @@ export function RecoveryOpportunitiesTable({
   const opportunities = data?.opportunities ?? [];
   const empty = !loading && !error && opportunities.length === 0;
   const [selected, setSelected] = React.useState<RecoveryOpportunity | null>(null);
+  const [running, setRunning] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<{ ok: boolean; msg: string } | null>(null);
+
+  const handleConfirmRun = async () => {
+    if (!selected) return;
+    setRunning(true);
+    setFeedback(null);
+    try {
+      if (DEMO_MODE) {
+        setFeedback({ ok: true, msg: `Simulated recovery for ${selected.merchant}.` });
+      } else {
+        if (selected.status === "open") {
+          await submitRecoveryAction(selected.id, "approve", false);
+        }
+        const res = await submitRecoveryAction(selected.id, "execute", false);
+        setFeedback({ ok: res.outcome === "success", msg: res.message });
+        onRetry();
+      }
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Failed to run recovery.",
+      });
+    } finally {
+      setRunning(false);
+      setSelected(null);
+    }
+  };
 
   return (
     <DataCard
@@ -34,6 +65,19 @@ export function RecoveryOpportunitiesTable({
       description="Prioritized by expected recovery value."
       className={className}
     >
+      {feedback && (
+        <div
+          className={`mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+            feedback.ok
+              ? "border-status-recovered/30 bg-status-recovered/10 text-status-recovered"
+              : "border-status-failed/30 bg-status-failed/10 text-status-failed"
+          }`}
+        >
+          {feedback.ok ? <CheckCircle2 className="size-4 shrink-0" /> : <XCircle className="size-4 shrink-0" />}
+          <span>{feedback.msg}</span>
+        </div>
+      )}
+
       <SectionState
         loading={loading}
         error={error}
@@ -53,7 +97,7 @@ export function RecoveryOpportunitiesTable({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">Merchant</th>
+                <th className="py-2 pr-4 font-medium">Customer</th>
                 <th className="py-2 pr-4 font-medium">Amount</th>
                 <th className="py-2 pr-4 font-medium">Reason</th>
                 <th className="py-2 pr-4 font-medium">AI score</th>
@@ -64,13 +108,13 @@ export function RecoveryOpportunitiesTable({
             </thead>
             <tbody className="divide-y">
               {opportunities.map((o) => (
-                <tr key={o.id}>
+                <tr key={o.id} className="hover:bg-muted/30 transition-colors">
                   <td className="py-3 pr-4 font-medium">{o.merchant}</td>
                   <td className="py-3 pr-4 tabular-nums">{formatINR(o.amountPaise)}</td>
                   <td className="py-3 pr-4 text-muted-foreground">{o.reasonLabel}</td>
                   <td className="py-3 pr-4">
                     <div className="flex items-center gap-2">
-                      <span className="tabular-nums">{o.aiScore}</span>
+                      <span className="tabular-nums">{o.aiScore}%</span>
                       <span className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
                         <span
                           className="block h-full rounded-full bg-status-recovered"
@@ -100,14 +144,15 @@ export function RecoveryOpportunitiesTable({
         onOpenChange={(open) => {
           if (!open) setSelected(null);
         }}
-        title="Run recovery now?"
+        title="Execute bounded recovery?"
         description={
           selected
-            ? `Retry ${selected.merchant} for ${formatINR(selected.amountPaise)}? This sends one recovery attempt.`
+            ? `Approve and run recovery for ${selected.merchant} (${formatINR(selected.amountPaise)})? Policy guardrails and audit logging are enforced server-side.`
             : ""
         }
         confirmLabel="Run recovery"
-        onConfirm={() => setSelected(null)}
+        loading={running}
+        onConfirm={handleConfirmRun}
       />
     </DataCard>
   );
