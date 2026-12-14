@@ -52,14 +52,20 @@ async function proxyRequest(
       headers: respHeaders,
     });
   } catch (err) {
+    const missingProdOrigin =
+      Boolean(process.env.VERCEL) &&
+      !process.env.BACKEND_API_URL &&
+      !process.env.NEXT_PUBLIC_API_BASE_URL;
+
     return NextResponse.json(
       {
         error: {
           code: "BACKEND_UNAVAILABLE",
-          message:
-            err instanceof Error
-              ? `FastAPI backend unreachable: ${err.message}`
-              : "FastAPI backend unreachable.",
+          message: missingProdOrigin
+            ? "FastAPI backend is not configured on Vercel. Set BACKEND_API_URL in Vercel Project Settings to your hosted FastAPI URL, or run locally at http://localhost:3000."
+            : err instanceof Error
+            ? `FastAPI backend unreachable (${BACKEND_ORIGIN}): ${err.message}`
+            : `FastAPI backend unreachable (${BACKEND_ORIGIN}).`,
         },
       },
       { status: 502 },
