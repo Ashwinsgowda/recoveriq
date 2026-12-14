@@ -17,7 +17,9 @@ from app.schemas.payment_qr import (
     QrPaymentResponse,
     WebhookAckResponse,
 )
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_authorized_merchant
+from app.services.rate_limiter import enforce_rate_limit
 from app.services.payment_qr_service import (
     generate_qr_code,
     get_qr_status,
@@ -48,6 +50,8 @@ def _resolve_merchant(
 )
 def create_qr(
     req: GenerateQrRequest,
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("qr_generate", limit=10, window_seconds=60)),
     merchant: Merchant = Depends(_resolve_merchant),
     db: Session = Depends(get_db),
 ) -> QrPaymentResponse:
@@ -65,6 +69,7 @@ def create_qr(
 )
 def read_qr_status(
     qr_code_id: str,
+    _auth: AuthContext = Depends(require_role("viewer")),
     merchant: Merchant = Depends(_resolve_merchant),
     db: Session = Depends(get_db),
 ) -> QrPaymentResponse:

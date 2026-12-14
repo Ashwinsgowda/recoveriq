@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_URL=sqlite:///./recoveriq.db
 
 COPY requirements.txt requirements-ml.txt ./
-RUN pip install --no-cache-dir -r requirements.txt numpy scipy joblib
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-ml.txt scipy
 
 COPY . .
 

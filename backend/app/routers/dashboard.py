@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.dashboard import DashboardResponse
+from app.services.auth_service import AuthContext, require_role
 from app.services.dashboard_service import get_dashboard
 from app.services.merchant_service import get_demo_merchant
 
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/api", tags=["Dashboard"])
 def dashboard(
     from_date: str = Query(default="", alias="from", description="ISO date — start of range"),
     to_date: str = Query(default="", alias="to", description="ISO date — end of range"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> DashboardResponse:
     merchant = get_demo_merchant(db)

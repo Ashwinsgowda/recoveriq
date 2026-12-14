@@ -8,16 +8,16 @@ RecoverIQ is an **AI Revenue Recovery & Bounded Workflow Orchestration Platform*
 
 ```
 Next.js 15 / React 19 UI (App Router)
-  ├── Live Same-Origin Route Handlers (`/api/...` on Vercel)
-  └── FastAPI + Pydantic v2 + SQLAlchemy 2 (`/api/...` on localhost/Docker)
+  └── Reverse Proxy (`/api/[...path]` -> single authoritative FastAPI backend)
+        ├── JWT / HS256 Authentication & RBAC (`viewer`, `operator`, `admin`)
+        ├── Sliding-Window Action Rate Limiter (`rate_limiter.py`)
+        ├── Postgres 16 (Docker/Prod) / SQLite (local tests) via SQLAlchemy 2 + Alembic
         ├── ML Intelligence (`backend/ml/`)
         │     ├── Causal Historical Feature Extractor (16 features, zero future leakage)
-        │     ├── 3 Cost-Weighted Estimators (Logistic Regression, Random Forest, GBDT)
+        │     ├── 3 Cost-Weighted Estimators (scikit-learn primary; NumPy fallback only if host blocks DLL)
         │     └── Exact Additive SHAP Local Explainer (`/api/ml/explain/{case_id}`)
-        ├── Independent Deterministic Policy Engine (`recovery_service.py`)
-        │     └── Hard-decline blocklist, retry caps, cooldowns, manual high-value approval
-        ├── Bounded Execution & Hinglish / Mandate / Checkout Interventions
-        └── Razorpay UPI QR + HMAC-SHA256 Verified Webhooks + Immutable Audit Trail
+        ├── Independent Deterministic Policy Engine (`recovery_service.py` + `batch_recovery_service.py`)
+        └── Razorpay UPI QR + HMAC-SHA256 Verified Webhooks (`payment_qr_service.py` + `payment_qr_webhook_service.py`)
 ```
 
 ---
@@ -30,17 +30,18 @@ $$\mathbb{E}[\text{Net Recovery}] = P(\text{recover} \mid x) \times \text{Amount
 
 During calibration (`optimize_cost_threshold`), false-positive interventions explicitly incur direct retry fees plus customer churn exposure (`₹350 + 8%` of ticket exposure).
 
-### Out-of-Time Chronological Benchmark (`backend/ml/experiment_report.json`)
+### Out-of-Time Chronological Benchmark (*Simulated Benchmark* — `backend/ml/experiment_report.json`)
 
-| Strategy / Model | Cost Cutoff (`t*`) | OOT ROC-AUC | PR-AUC | F1 | Net Recovered (`₹`) | Wasted Cost (`₹`) |
-|---|---:|---:|---:|---:|---:|---:|
-| **Gradient Boosted Trees (Winner)** | **25%** | **0.766** | 0.591 | **0.617** | **₹1,85,800** | ₹46,669 |
-| Random Forest (Ensemble) | 30% | 0.742 | 0.592 | 0.576 | ₹1,67,381 | ₹54,588 |
-| Logistic Regression (Baseline) | 35% | 0.744 | 0.578 | 0.585 | ₹1,65,728 | ₹38,604 |
-| Naive Cutoff (`t = 0.50`, GBDT/RF/LR) | 50% | — | — | 0.526–0.540 | ₹1,29,517–₹1,32,721 | ~₹15,500–₹16,000 |
-| Naive Baseline (Retry All Cases) | 0% | — | — | — | ₹1,73,249 | ₹93,269 |
+> **Transparency Note:** Metrics below are evaluated on a **1,200-case simulated fintech causal benchmark** (explicitly tagged `is_simulated_benchmark: true`). Track A on the raw synthetic seed database yielded `0.50–0.62` OOT AUC due to randomly sampled seed labels.
 
-**Key takeaway:** Optimizing for **Net Recovered INR** instead of a blind `0.50` accuracy cutoff captures **+₹53k+ additional verified revenue** over default `0.50` thresholding and **+₹12,551** over retrying everything indiscriminately — while halving wasted retry/fatigue cost (`₹93,269 → ₹46,669`).
+| Strategy / Model | Cost Cutoff (`t*`) | OOT ROC-AUC | F1 | OOT Net Recovered (`₹`) | Wasted Cost (`₹`) |
+|---|---:|---:|---:|---:|---:|
+| **Random Forest (Selected)** | **25%** | 0.803 | 0.550 | **₹6,12,099** | ₹1,06,209 |
+| Gradient Boosted Trees | 25% | **0.805** | **0.581** | ₹5,96,392 | ₹82,606 |
+| Logistic Regression (Baseline) | 25% | 0.794 | 0.554 | ₹5,75,272 | ₹99,208 |
+| Naive Baseline (Retry All Cases) | 0% | — | 0.471 | ₹5,92,585 | ₹1,61,700 |
+
+**Key takeaway:** Optimizing for **Net Recovered INR** on the OOT Test Split captures **+₹19,514 more net revenue** than retrying everything while cutting wasted retry/fatigue cost by **34%** (`₹1,61,700 → ₹1,06,209`). Thresholds are chosen on the Calibration split and evaluated on the OOT split so table and cost-curve figures match identically.
 
 ---
 

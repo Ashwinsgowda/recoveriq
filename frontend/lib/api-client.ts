@@ -10,6 +10,8 @@
  *   NEXT_PUBLIC_DEMO_MODE     — "true" keeps all demo stubs active
  */
 
+import { clearAuthSession, getAuthToken } from "@/lib/auth";
+
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "") ?? "";
 
@@ -75,9 +77,17 @@ async function request<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token = getAuthToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const init: RequestInit = {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers,
     signal: controller.signal,
   };
   if (body !== undefined) {
@@ -106,6 +116,9 @@ async function request<T>(
       if (errObj?.message) message = errObj.message;
     } catch {
       // non-JSON error body
+    }
+    if (res.status === 401 && path !== "/api/auth/login") {
+      clearAuthSession();
     }
     throw new ApiError(res.status, code, message);
   }

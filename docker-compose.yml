@@ -1,28 +1,54 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: recoveriq
+      POSTGRES_USER: recoveriq
+      POSTGRES_PASSWORD: recoveriq
+    ports:
+      - "5432:5432"
+    volumes:
+      - recoveriq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recoveriq -d recoveriq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       APP_ENV: development
       APP_DEBUG: "false"
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
-      DATABASE_URL: sqlite:///./recoveriq.db
+      DATABASE_URL: postgresql+psycopg://recoveriq:recoveriq@postgres:5432/recoveriq
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    command: >
+      sh -c "python -m alembic upgrade head && python -m seed.seed && python -m ml.train && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
+        NEXT_PUBLIC_API_BASE_URL: ""
         NEXT_PUBLIC_DEMO_MODE: "false"
     ports:
       - "3000:3000"
+    environment:
+      BACKEND_API_URL: http://backend:8000
     depends_on:
       backend:
         condition: service_healthy
+
+volumes:
+  recoveriq_pgdata:

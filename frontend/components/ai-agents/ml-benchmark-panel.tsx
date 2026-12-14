@@ -86,6 +86,16 @@ export function MlBenchmarkPanel() {
             <ShieldCheck className="mr-1 size-3.5" />
             Zero-Leakage Audit: {report.leakage_audit.passed ? "PASSED" : "CHECK"}
           </Badge>
+          {report.is_simulated_benchmark !== false ? (
+            <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+              {report.benchmark_label ?? "Simulated Fintech Benchmark"}
+            </Badge>
+          ) : null}
+          {report.ml_backend ? (
+            <Badge variant="outline" className="font-mono text-xs">
+              {report.ml_backend}
+            </Badge>
+          ) : null}
           <Badge variant="outline" className="text-xs">
             {report.leakage_audit.causal_features_count} Causal Features · {report.dataset.total_labeled_cases} Cases
           </Badge>
@@ -177,8 +187,8 @@ export function MlBenchmarkPanel() {
       {/* 2. Threshold Cost Curve + Global SHAP */}
       <div className="grid gap-6 lg:grid-cols-2">
         <DataCard
-          title="Financial Cost Curve vs Probability Threshold"
-          description="Demonstrates why optimizing Net Recovered ₹ beats chasing 50%-threshold accuracy."
+          title={`Financial Cost Curve vs Probability Threshold (${report.curve_split === "oot_test" ? "OOT Test Split" : "Calibration"})`}
+          description="Evaluated on Out-of-Time simulated cases; matches the selected model Net Recovered ₹ identically."
         >
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">

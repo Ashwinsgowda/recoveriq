@@ -9,6 +9,8 @@ from sqlalchemy.orm import sessionmaker
 from app.database import get_db
 from app.main import create_app
 from app.models import Base
+from app.services.auth_service import DEFAULT_USERS, issue_access_token
+from app.services.rate_limiter import rate_limiter
 from seed.generators.agents import seed_agents
 from seed.generators.audit import seed_audit
 from seed.generators.customers import seed_customers
@@ -62,7 +64,9 @@ def client(shared_conn, seeded):
         try: yield db
         finally: db.close()
     app.dependency_overrides[get_db] = db_override
-    with TestClient(app) as c:
+    rate_limiter.reset()
+    token = issue_access_token(DEFAULT_USERS["admin@recoveriq.com"])
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as c:
         yield c
 
 

@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.routers import (
-    agents, analytics, audit, dashboard, health,
+    agents, analytics, audit, auth, dashboard, health,
     ml as ml_router,
     payments_qr,
     receivables, recovery,
@@ -50,6 +50,7 @@ def create_app() -> FastAPI:
 
     # ── Routers ──────────────────────────────────────────────────────────────
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(dashboard.router)
     app.include_router(transactions.router)
     app.include_router(recovery.router)

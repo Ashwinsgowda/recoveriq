@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.recovery import RecoveryCase
 from app.models.transaction import Transaction
+from app.services.auth_service import AuthContext, require_role
 from ml import model as ml_model
 from ml.features import extract_causal_features_from_history
 
@@ -82,7 +83,10 @@ class ModelStatusResponse(BaseModel):
 
 
 @router.post("/predict", response_model=PredictResponse, summary="Predict recovery probability & Net EV")
-def predict(req: PredictRequest) -> PredictResponse:
+def predict(
+    req: PredictRequest,
+    _auth: AuthContext = Depends(require_role("viewer")),
+) -> PredictResponse:
     causal = extract_causal_features_from_history(
         payment_method=req.payment_method,
         failure_reason=req.failure_reason,
@@ -114,7 +118,11 @@ def predict(req: PredictRequest) -> PredictResponse:
 
 
 @router.get("/explain/{case_id}", response_model=CaseExplainResponse, summary="SHAP explanation for a recovery case")
-def explain_case(case_id: str, db: Session = Depends(get_db)) -> CaseExplainResponse:
+def explain_case(
+    case_id: str,
+    _auth: AuthContext = Depends(require_role("viewer")),
+    db: Session = Depends(get_db),
+) -> CaseExplainResponse:
     rc = db.query(RecoveryCase).filter(RecoveryCase.id == case_id).first()
     if rc is None:
         raise HTTPException(status_code=404, detail=f"Recovery case '{case_id}' not found.")
@@ -177,7 +185,7 @@ def explain_case(case_id: str, db: Session = Depends(get_db)) -> CaseExplainResp
 
 
 @router.get("/experiments", summary="Multi-model benchmark, cost curve & failure analysis report")
-def list_experiments() -> dict[str, Any]:
+def list_experiments(_auth: AuthContext = Depends(require_role("viewer"))) -> dict[str, Any]:
     report = ml_model.get_experiment_report()
     if report is None:
         raise HTTPException(
@@ -188,7 +196,7 @@ def list_experiments() -> dict[str, Any]:
 
 
 @router.get("/status", response_model=ModelStatusResponse, summary="Model availability status")
-def model_status() -> ModelStatusResponse:
+def model_status(_auth: AuthContext = Depends(require_role("viewer"))) -> ModelStatusResponse:
     available = ml_model.is_available()
     return ModelStatusResponse(
         model_available=available,

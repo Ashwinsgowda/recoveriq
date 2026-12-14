@@ -205,8 +205,13 @@ def qr_env(monkeypatch):
         finally:
             s.close()
 
+    from app.services.auth_service import DEFAULT_USERS, issue_access_token
+    from app.services.rate_limiter import rate_limiter
+
     app.dependency_overrides[get_db] = override_db
-    with TestClient(app) as client:
+    rate_limiter.reset()
+    token = issue_access_token(DEFAULT_USERS["admin@recoveriq.com"])
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as client:
         yield client, Session_
 
     conn.close()

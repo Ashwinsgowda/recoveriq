@@ -22,7 +22,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { DEMO_MODE } from "@/lib/api-client";
+import {
+  clearAuthSession,
+  getAuthSession,
+  hasMinRole,
+  type UserRole,
+} from "@/lib/auth";
 import { fetchSettings, saveSettingsSection } from "@/lib/api-services/settings-api";
 
 const STORAGE_KEY = "recoveriq:user-profile";
@@ -57,45 +64,56 @@ export function ProfileMenu() {
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [savedNotice, setSavedNotice] = React.useState(false);
+  const [userRole, setUserRole] = React.useState<UserRole>("viewer");
 
   React.useEffect(() => {
-    let local: Partial<UserProfileState> = {};
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) local = JSON.parse(raw) as Partial<UserProfileState>;
-    } catch {
-      // ignore malformed localStorage
-    }
+    const syncProfile = () => {
+      const auth = getAuthSession();
+      if (auth?.user) {
+        setUserRole(auth.user.role);
+      }
 
-    const mergedLocal: UserProfileState = {
-      displayName: local.displayName?.trim() || DEFAULT_PROFILE.displayName,
-      businessName: local.businessName?.trim() || DEFAULT_PROFILE.businessName,
-      email: local.email?.trim() || DEFAULT_PROFILE.email,
-      phone: local.phone?.trim() || DEFAULT_PROFILE.phone,
+      let local: Partial<UserProfileState> = {};
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) local = JSON.parse(raw) as Partial<UserProfileState>;
+      } catch {
+        // ignore malformed localStorage
+      }
+
+      const mergedLocal: UserProfileState = {
+        displayName: local.displayName?.trim() || auth?.user?.name || DEFAULT_PROFILE.displayName,
+        businessName: local.businessName?.trim() || DEFAULT_PROFILE.businessName,
+        email: local.email?.trim() || auth?.user?.email || DEFAULT_PROFILE.email,
+        phone: local.phone?.trim() || DEFAULT_PROFILE.phone,
+      };
+      setProfile(mergedLocal);
+      setDraft(mergedLocal);
+
+      if (!DEMO_MODE && auth?.accessToken) {
+        fetchSettings()
+          .then((s) => {
+            const next: UserProfileState = {
+              displayName: local.displayName?.trim() || auth.user.name || DEFAULT_PROFILE.displayName,
+              businessName: s.merchantProfile.businessName || mergedLocal.businessName,
+              email: s.merchantProfile.contactEmail || mergedLocal.email,
+              phone: s.merchantProfile.contactPhone || mergedLocal.phone,
+            };
+            setProfile(next);
+            setDraft(next);
+            window.dispatchEvent(
+              new CustomEvent("recoveriq:profile-updated", { detail: next }),
+            );
+          })
+          .catch(() => {
+            // keep local/default state if API unreachable
+          });
+      }
     };
-    setProfile(mergedLocal);
-    setDraft(mergedLocal);
 
-    if (!DEMO_MODE) {
-      fetchSettings()
-        .then((s) => {
-          const next: UserProfileState = {
-            displayName: local.displayName?.trim() || DEFAULT_PROFILE.displayName,
-            businessName:
-              s.merchantProfile.businessName || mergedLocal.businessName,
-            email: s.merchantProfile.contactEmail || mergedLocal.email,
-            phone: s.merchantProfile.contactPhone || mergedLocal.phone,
-          };
-          setProfile(next);
-          setDraft(next);
-          window.dispatchEvent(
-            new CustomEvent("recoveriq:profile-updated", { detail: next }),
-          );
-        })
-        .catch(() => {
-          // keep local/default state if API unreachable
-        });
-    }
+    syncProfile();
+    window.addEventListener("recoveriq:auth-changed", syncProfile);
+    return () => window.removeEventListener("recoveriq:auth-changed", syncProfile);
   }, []);
 
   function openProfileDialog() {
@@ -117,7 +135,7 @@ export function ProfileMenu() {
     setSaving(true);
     setSaveError(null);
     try {
-      if (!DEMO_MODE) {
+      if (!DEMO_MODE && hasMinRole(userRole, "admin")) {
         await saveSettingsSection("profile", {
           businessName: cleaned.businessName,
           contactEmail: cleaned.email,
@@ -149,7 +167,8 @@ export function ProfileMenu() {
     } catch {
       // ignore
     }
-    router.push("/");
+    clearAuthSession();
+    router.push("/login");
   }
 
   const initials = getInitials(profile.displayName);
@@ -170,7 +189,12 @@ export function ProfileMenu() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>
-            <div className="truncate text-sm font-medium">{profile.displayName}</div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium">{profile.displayName}</span>
+              <Badge variant="outline" className="px-1.5 py-0 text-[10px] uppercase">
+                {userRole}
+              </Badge>
+            </div>
             <div className="truncate text-xs text-muted-foreground">{profile.email}</div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />

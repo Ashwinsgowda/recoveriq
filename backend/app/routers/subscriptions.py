@@ -16,7 +16,9 @@ from app.schemas.subscription import (
     SubscriptionRecoveryStatus,
     SubscriptionStatus,
 )
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_demo_merchant
+from app.services.rate_limiter import enforce_rate_limit
 from app.services.subscription_service import (
     execute_subscription_action,
     get_subscription,
@@ -38,6 +40,7 @@ def list_subs(
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
     sort_by: str = Query(default="nextBilling", alias="sortBy"),
     sort_dir: str = Query(default="asc", alias="sortDir", pattern=r"^(asc|desc)$"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> SubscriptionPageWithKpisOut:
     merchant = get_demo_merchant(db)
@@ -53,7 +56,11 @@ def list_subs(
 @router.get("/subscriptions/{sub_id}", response_model=SubscriptionOut,
             response_model_by_alias=True, summary="Subscription detail",
             responses={404: {"model": ErrorResponse}})
-def get_sub(sub_id: str, db: Session = Depends(get_db)) -> SubscriptionOut:
+def get_sub(
+    sub_id: str,
+    _auth: AuthContext = Depends(require_role("viewer")),
+    db: Session = Depends(get_db),
+) -> SubscriptionOut:
     merchant = get_demo_merchant(db)
     sub = get_subscription(db, merchant.id, sub_id)
     if not sub:
@@ -70,6 +77,8 @@ def sub_action(
     sub_id: str,
     req: SubActionRequest,
     dry_run: bool = Query(default=True, alias="dryRun"),
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("subscription_action", limit=12, window_seconds=60)),
     db: Session = Depends(get_db),
 ) -> SubActionResponse:
     merchant = get_demo_merchant(db)

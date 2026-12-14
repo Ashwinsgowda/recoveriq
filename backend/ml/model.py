@@ -60,6 +60,16 @@ def get_optimal_threshold() -> float:
     return float(_bundle.get("optimal_threshold", 0.55))
 
 
+def get_model_label() -> str:
+    _load()
+    if _bundle is not None and _bundle.get("winner_label"):
+        return str(_bundle["winner_label"])
+    report = get_experiment_report()
+    if report and isinstance(report.get("selected_model"), dict):
+        return str(report["selected_model"].get("label") or "Gradient Boosted Trees (Cost-Optimized)")
+    return "Gradient Boosted Trees (Cost-Optimized)"
+
+
 def predict_probability(features: list[int | float]) -> Optional[int]:
     """
     Returns recovery probability as an integer 0-100, or None if no model is loaded.

@@ -13,6 +13,7 @@ from app.schemas.audit import (
     AuditResult,
 )
 from app.services.audit_service import list_audit_logs
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_demo_merchant
 
 router = APIRouter(prefix="/api", tags=["Audit Logs"])
@@ -31,6 +32,7 @@ def audit_logs(
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
     sort_by: str = Query(default="timestamp", alias="sortBy"),
     sort_dir: str = Query(default="desc", alias="sortDir", pattern=r"^(asc|desc)$"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> AuditPageOut:
     merchant = get_demo_merchant(db)

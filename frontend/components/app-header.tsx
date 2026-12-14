@@ -18,6 +18,7 @@ import { MobileNav } from "@/components/mobile-nav";
 import { ProfileMenu } from "@/components/profile-menu";
 import { ThemeToggle } from "@/components/theme-provider";
 import { DEMO_MODE, apiGet } from "@/lib/api-client";
+import { getAuthToken } from "@/lib/auth";
 import { formatINRCompact, formatRelative } from "@/lib/format";
 import type { DashboardData } from "@/types/dashboard";
 
@@ -30,7 +31,7 @@ export function AppHeader() {
   const [merchantName, setMerchantName] = React.useState<string>("RecoverIQ Merchant");
 
   const loadNotifications = React.useCallback(() => {
-    if (DEMO_MODE) return;
+    if (DEMO_MODE || !getAuthToken()) return;
     apiGet<DashboardData>("/api/dashboard")
       .then((d) => setRecentEvents((d.activity ?? []).slice(0, 5)))
       .catch(() => {});
@@ -53,9 +54,11 @@ export function AppHeader() {
       // ignore
     }
     window.addEventListener("recoveriq:payment-captured", handler);
+    window.addEventListener("recoveriq:auth-changed", handler);
     window.addEventListener("recoveriq:profile-updated", profileHandler);
     return () => {
       window.removeEventListener("recoveriq:payment-captured", handler);
+      window.removeEventListener("recoveriq:auth-changed", handler);
       window.removeEventListener("recoveriq:profile-updated", profileHandler);
     };
   }, [loadNotifications]);

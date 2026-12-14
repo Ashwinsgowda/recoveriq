@@ -184,8 +184,11 @@ def ml_test_env():
         finally:
             s.close()
 
+    from app.services.auth_service import DEFAULT_USERS, issue_access_token
+
     app.dependency_overrides[get_db] = override_db
-    with TestClient(app) as client:
+    token = issue_access_token(DEFAULT_USERS["admin@recoveriq.com"])
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as client:
         yield client, db
 
     db.close()
@@ -244,6 +247,18 @@ class TestMlEndpoints:
         assert res.status_code == 200
         report = res.json()
         assert report["leakage_audit"]["passed"] is True
+        assert report["is_simulated_benchmark"] is True
+        assert report["curve_split"] == "oot_test"
         assert len(report["models"]) == 3
         assert len(report["honest_limitations"]) >= 3
         assert "synthetic_db_failure_audit" in report
+
+        # Verify winning model's OOT net_recovered_paise matches cost curve at optimal_threshold
+        winner_id = report["selected_model"]["model_id"]
+        opt_th = report["selected_model"]["optimal_threshold"]
+        winner = next(m for m in report["models"] if m["model_id"] == winner_id)
+        curve_pt = next(p for p in report["threshold_cost_curve"] if abs(p["threshold"] - opt_th) < 1e-6)
+        assert winner["oot_metrics_at_optimal"]["net_recovered_paise"] == curve_pt["net_recovered_paise"]
+
+        # Verify no cohort slice trivially contains the entire 240-sample OOT set
+        assert all(c["samples"] < report["dataset"]["oot_test_count"] for c in report["cohort_failure_analysis"])

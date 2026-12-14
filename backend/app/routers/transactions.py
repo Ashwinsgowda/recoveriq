@@ -16,6 +16,7 @@ from app.schemas.transaction import (
     TransactionStatus,
 )
 from app.schemas.common import FailureCategory, PaymentMethod
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_demo_merchant
 from app.services.transaction_service import get_transaction, list_transactions
 
@@ -40,6 +41,7 @@ def list_txs(
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
     sort_by: str = Query(default="createdAt", alias="sortBy"),
     sort_dir: str = Query(default="desc", alias="sortDir", pattern=r"^(asc|desc)$"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> TransactionPageOut:
     merchant = get_demo_merchant(db)
@@ -67,6 +69,7 @@ def list_txs(
 )
 def get_tx(
     tx_id: str,
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> TransactionOut:
     merchant = get_demo_merchant(db)

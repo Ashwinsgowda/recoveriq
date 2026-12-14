@@ -4,22 +4,17 @@ Train & benchmark RecoverIQ's cost-sensitive, zero-leakage ML models.
 Usage (from backend/):
     python -m ml.train
 
-Methodology (Failure Analysis + Iterative Rigor):
+Methodology:
 1. Track A — Raw Synthetic Seed DB Audit:
-   Runs strict chronological evaluation on `recoveriq.db` cases. Empirically
-   demonstrates why purely random synthetic status labels yield ~0.50 ROC-AUC
-   (caught by our zero-leakage temporal split rather than overfit).
-2. Track B — Causal Fintech Payment-Recovery Benchmark (1,200 chronological txns):
-   Models realistic UPI / Card / eMandate / Netbanking failure recovery mechanics
-   (salary-week liquidity 1st-7th, IST banking hours, historical customer capture
-   rates, hard declines, and retry fatigue) with strict `other_tx < current_tx`
-   causal isolation.
-3. Compares 3 model families (Logistic Regression, Random Forest, Gradient Boosted
-   Trees) weighted by log-ticket value, optimizes probability threshold on the
-   Calibration split by Net Recovered INR (₹) rather than blind accuracy, runs
-   Out-of-Time (OOT) cohort failure slicing + OOD distribution-shift stress tests,
-   and saves the winning model (`recovery_model.joblib`) + full experiment report
-   (`experiment_report.json`).
+   Runs strict chronological evaluation on `recoveriq.db` cases and documents
+   why randomly sampled seed labels yield near-random (~0.50-0.54) OOT ROC-AUC.
+2. Track B — Simulated Fintech Causal Benchmark (1,200 chronological transactions):
+   Explicitly labeled as a *simulated benchmark* modeling realistic UPI / Card /
+   eMandate / Netbanking failure mechanics, ticket sizes (<₹3k, ₹3k-₹15k, >₹15k),
+   and rolling customer onboarding across time so OOT cohorts remain genuinely diverse.
+3. Optimizes threshold strictly on the Calibration split for Net Recovered INR (₹),
+   computes `threshold_cost_curve` directly on the Out-of-Time (OOT) Test split so
+   table numbers and chart numbers match identically, and saves artifacts.
 """
 from __future__ import annotations
 
@@ -33,7 +28,6 @@ from typing import Any
 import joblib
 import numpy as np
 
-# Make app importable when running as `python -m ml.train` from backend/
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.database import SessionLocal
@@ -51,7 +45,9 @@ from ml.models_core import (
     LogisticRegressionModel,
     RandomForestModel,
     compute_binary_metrics,
+    compute_threshold_sweep,
     optimize_cost_threshold,
+    using_sklearn,
 )
 
 MODEL_PATH = Path(__file__).parent / "recovery_model.joblib"
@@ -141,15 +137,12 @@ def load_synthetic_db_dataset() -> dict[str, Any]:
 
 def build_causal_fintech_benchmark(n_cases: int = 1200, seed: int = 2026) -> dict[str, Any]:
     """
-    Construct a 1,200-record chronological Indian payment-recovery benchmark
-    modeling real domain mechanics (salary-window liquidity, UPI instant-rail
-    advantage, customer historical reliability, retry fatigue, and hard declines),
-    using ONLY causal point-in-time history for every sample.
+    Simulated fintech payment-recovery benchmark (1,200 chronological events)
+    with mixed B2C/B2B ticket bands and rolling customer onboarding across time.
     """
     rng = np.random.default_rng(seed)
     start = datetime(2026, 6, 1, 0, 0, tzinfo=timezone.utc)
-    customer_ids = [f"CUST-{i:03d}" for i in range(1, 141)]
-    # Latent customer reliability (unknown directly to model; must be inferred causally!)
+    customer_ids = [f"CUST-{i:03d}" for i in range(1, 261)]
     cust_quality = {cid: float(rng.beta(2.4, 2.0)) for cid in customer_ids}
     methods = ["upi", "card", "emandate", "netbanking", "wallet"]
     method_probs = [0.44, 0.24, 0.16, 0.10, 0.06]
@@ -169,16 +162,18 @@ def build_causal_fintech_benchmark(n_cases: int = 1200, seed: int = 2026) -> dic
 
     for i in range(n_cases):
         ts = start + timedelta(minutes=int(i * 110 + rng.integers(5, 45)))
-        cid = customer_ids[int(rng.integers(0, len(customer_ids)))]
+        # Progressive cohort entry so OOT window retains cold/mid/repeat customers naturally
+        cohort_cap = min(len(customer_ids), 80 + int((i / n_cases) * 180))
+        cid = customer_ids[int(rng.integers(0, cohort_cap))]
         method = str(rng.choice(methods, p=method_probs))
         reason = str(rng.choice(reasons, p=reason_probs))
-        amount_paise = int(np.round(np.exp(rng.normal(12.2, 0.85)) / 100.0) * 100)
-        amount_paise = int(np.clip(amount_paise, 25_000, 12_000_000))
+        # Span B2C + B2B tickets cleanly across <₹3k, ₹3k-₹15k, and >₹15k
+        amount_paise = int(np.round(np.exp(rng.normal(13.1, 1.05)) / 100.0) * 100)
+        amount_paise = int(np.clip(amount_paise, 40_000, 15_000_000))
         retry_count = int(rng.choice([0, 1, 2, 3], p=[0.46, 0.29, 0.16, 0.09]))
         priority = "critical" if amount_paise > 3_500_000 else ("high" if amount_paise > 1_000_000 else ("medium" if amount_paise > 200_000 else "low"))
         risk = "high" if reason in {"fraud_block", "incorrect_cvv", "card_declined"} else ("low" if reason in {"network_error", "abandoned"} else "medium")
 
-        # Extract strictly causal historical features from `prior_pool`
         feats = extract_causal_features_from_history(
             payment_method=method,
             failure_reason=reason,
@@ -191,13 +186,11 @@ def build_causal_fintech_benchmark(n_cases: int = 1200, seed: int = 2026) -> dic
             historical_transactions=prior_pool,
         )
 
-        # True recovery outcome generated by realistic non-linear domain physics
         ist_dt = datetime.fromtimestamp(ts.timestamp() + 5.5 * 3600, tz=timezone.utc)
         salary_window = 1.0 if 1 <= ist_dt.day <= 7 else 0.0
         biz_hours = 1.0 if 9 <= ist_dt.hour <= 20 else 0.0
 
-        logit = -0.35
-        logit += 1.35 * (cust_quality[cid] - 0.5)
+        logit = -0.35 + 1.35 * (cust_quality[cid] - 0.5)
         if method == "upi":
             logit += 0.78
         elif method == "emandate":
@@ -216,7 +209,6 @@ def build_causal_fintech_benchmark(n_cases: int = 1200, seed: int = 2026) -> dic
         elif reason in {"fraud_block", "incorrect_cvv"}:
             logit -= 3.20
 
-        # Interaction: retry fatigue + high-amount friction
         logit -= 0.72 * retry_count
         if amount_paise > 5_000_000 and method != "emandate":
             logit -= 0.55
@@ -224,7 +216,6 @@ def build_causal_fintech_benchmark(n_cases: int = 1200, seed: int = 2026) -> dic
         true_p = 1.0 / (1.0 + math.exp(-logit))
         recovered = int(rng.random() < true_p)
 
-        # Record transaction in chronological history AFTER evaluating current event
         prior_pool.append({
             "customer_id": cid,
             "payment_method": method,
@@ -263,19 +254,31 @@ def _failure_cohort_analysis(
     meta: list[dict[str, Any]],
     threshold: float,
 ) -> list[dict[str, Any]]:
-    """Slice OOT errors across failure reasons, ticket size, and cold-start."""
+    """Slice OOT errors across ticket bands, customer history depth, rails, and failure reasons."""
     cohorts: dict[str, list[int]] = {}
     for idx, m in enumerate(meta):
         fc = str(m["failure_category"])
         cohorts.setdefault(f"reason:{fc}", []).append(idx)
-        cohorts.setdefault(
-            "cohort:high_value_>50k" if m["amount_paise"] > 5_000_000 else "cohort:standard_<=50k",
-            [],
-        ).append(idx)
-        cohorts.setdefault(
-            "history:cold_start_0_prior" if m["prior_tx_count"] == 0 else "history:repeat_customer",
-            [],
-        ).append(idx)
+
+        amt = m["amount_paise"]
+        if amt < 300_000:
+            t_label = "ticket:<3k_INR"
+        elif amt <= 1_500_000:
+            t_label = "ticket:3k_to_15k_INR"
+        else:
+            t_label = "ticket:>15k_INR"
+        cohorts.setdefault(t_label, []).append(idx)
+
+        prior = int(m["prior_tx_count"])
+        if prior <= 2:
+            h_label = "history:early_0_to_2"
+        elif prior <= 6:
+            h_label = "history:mid_3_to_6"
+        else:
+            h_label = "history:established_7+"
+        cohorts.setdefault(h_label, []).append(idx)
+
+        cohorts.setdefault(f"rail:{m['payment_method']}", []).append(idx)
 
     rows: list[dict[str, Any]] = []
     for name, idxs in sorted(cohorts.items()):
@@ -305,10 +308,6 @@ def _distribution_shift_stress_test(
     costs_oot: np.ndarray,
     threshold: float,
 ) -> dict[str, Any]:
-    """
-    Simulate an out-of-distribution payment rail stress scenario (gateway latency
-    spikes & non-salary liquidity drop) to measure calibration degradation honestly.
-    """
     X_shift = X_oot.copy()
     rail_idx = CAUSAL_FEATURE_NAMES.index("rail_rolling_capture_rate")
     retry_idx = CAUSAL_FEATURE_NAMES.index("retry_count")
@@ -355,8 +354,8 @@ def _evaluate_suite(data: dict[str, Any]) -> dict[str, Any]:
     sample_weights = np.log1p(amt_tr / 100_000.0) + 0.5
     candidates = [
         LogisticRegressionModel(),
-        RandomForestModel(n_estimators=35, max_depth=5, min_samples_leaf=5, seed=42),
-        GradientBoostedModel(n_estimators=55, learning_rate=0.14, max_depth=3, min_samples_leaf=5, seed=42),
+        RandomForestModel(n_estimators=80, max_depth=6, min_samples_leaf=5, seed=42),
+        GradientBoostedModel(n_estimators=65, learning_rate=0.12, max_depth=3, min_samples_leaf=5, seed=42),
     ]
 
     model_results: list[dict[str, Any]] = []
@@ -365,13 +364,15 @@ def _evaluate_suite(data: dict[str, Any]) -> dict[str, Any]:
         mdl.fit(X_train, y_train, sample_weight=sample_weights)
         cal_probs = mdl.predict_proba(X_cal)
         oot_probs = mdl.predict_proba(X_oot)
-        opt_thresh, sweep = optimize_cost_threshold(y_cal, cal_probs, amt_cal, cost_cal)
+        # Select threshold strictly on Calibration split; evaluate curve on OOT Test split!
+        opt_thresh, _ = optimize_cost_threshold(y_cal, cal_probs, amt_cal, cost_cal)
+        oot_curve = compute_threshold_sweep(y_oot, oot_probs, amt_oot, cost_oot)
         oot_opt = compute_binary_metrics(y_oot, oot_probs, amt_oot, cost_oot, threshold=opt_thresh)
         oot_050 = compute_binary_metrics(y_oot, oot_probs, amt_oot, cost_oot, threshold=0.50)
         fitted_models[mdl.name] = {
             "model": mdl,
             "threshold": opt_thresh,
-            "sweep": sweep,
+            "oot_curve": oot_curve,
             "oot_opt": oot_opt,
             "oot_default": oot_050,
         }
@@ -401,7 +402,6 @@ def _evaluate_suite(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def train(save_artifacts: bool = True) -> dict[str, Any]:
-    # Track A: Failure analysis on synthetic DB labels
     synth_audit: dict[str, Any]
     try:
         db_data = load_synthetic_db_dataset()
@@ -414,8 +414,8 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
                 "best_oot_roc_auc": best_synth["oot_metrics_at_optimal"]["roc_auc"],
                 "diagnosis": (
                     "Random-weighted synthetic seed labels (`rng.weighted(RC_STATUSES)`) carry zero causal "
-                    "correlation with payment rail or customer history, producing near-random ~0.50 OOT ROC-AUC. "
-                    "Rather than forcing leakage to inflate metrics, we built Track B with realistic fintech causal physics."
+                    "correlation with payment rail or customer history, producing near-random ~0.50-0.54 OOT ROC-AUC. "
+                    "Track B below is explicitly marked as a simulated causal benchmark rather than live merchant outcomes."
                 ),
             }
         else:
@@ -423,11 +423,9 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         synth_audit = {"dataset": "recoveriq.db", "cases": 0, "diagnosis": f"Skipped DB audit: {exc}"}
 
-    # Track B: 1,200-case causal fintech payment-recovery benchmark
     bench = build_causal_fintech_benchmark(n_cases=1200, seed=2026)
     res = _evaluate_suite(bench)
 
-    # Select winner by Out-of-Time Net Recovered INR (₹), tie-break by ROC-AUC
     winner_entry = max(
         res["model_results"],
         key=lambda r: (r["oot_metrics_at_optimal"]["net_recovered_paise"], r["oot_metrics_at_optimal"]["roc_auc"]),
@@ -465,6 +463,11 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
     i_cal, i_oot = res["i_cal"], res["i_oot"]
     report: dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "ml_backend": "scikit-learn" if using_sklearn() else "numpy_fallback",
+        "is_simulated_benchmark": True,
+        "benchmark_origin": "simulated_fintech_benchmark",
+        "benchmark_label": "Simulated Fintech Causal Benchmark (Not Real Merchant Data)",
+        "curve_split": "oot_test",
         "dataset": {
             "total_labeled_cases": res["n"],
             "train_count": i_cal,
@@ -485,7 +488,7 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
             "label": winner_entry["label"],
             "optimal_threshold": winner_thresh,
             "justification": (
-                f"Selected {winner_entry['label']} via Out-of-Time Net Recovered INR "
+                f"Selected {winner_entry['label']} on simulated OOT test set via Net Recovered INR "
                 f"(₹{winner_entry['oot_metrics_at_optimal']['net_recovered_paise'] / 100:,.0f}, "
                 f"ROC-AUC {winner_entry['oot_metrics_at_optimal']['roc_auc']:.3f}) — outperforming "
                 f"the Retry-All baseline by ₹{(winner_entry['oot_metrics_at_optimal']['net_recovered_paise'] - res['naive_all']['net_recovered_paise']) / 100:,.0f}."
@@ -493,14 +496,14 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
         },
         "models": res["model_results"],
         "naive_retry_all_baseline": res["naive_all"],
-        "threshold_cost_curve": winner_bundle["sweep"],
+        "threshold_cost_curve": winner_bundle["oot_curve"],
         "global_shap_importance": global_importance,
         "synthetic_db_failure_audit": synth_audit,
         "cohort_failure_analysis": cohorts,
         "distribution_shift_stress": shift_stress,
         "honest_limitations": [
-            "Track A on `recoveriq.db`'s unconditioned synthetic seed produced ~0.50 OOT ROC-AUC because seed statuses were sampled randomly — demonstrating why synthetic evaluation without causal structure is insufficient.",
-            "Track B models realistic UPI/card/salary-window payment mechanics for benchmarking, so live production accuracy still depends on fine-tuning with a merchant's real Razorpay webhook captures.",
+            "Metrics reported in Track B come from a simulated fintech benchmark whose causal rules were modeled explicitly — live merchant capture data is required to validate real-world generalisation.",
+            "Track A on `recoveriq.db`'s unconditioned synthetic seed produced ~0.50-0.54 OOT ROC-AUC because seed statuses were sampled randomly.",
             "Cold-start customers (0 prior transactions) fall back to Laplace-smoothed 0.50 prior capture rate, making early decisions more sensitive to failure reason & payment rail.",
             "Hard-decline categories (`fraud_block`, `incorrect_cvv`) are blocked unconditionally by the deterministic Policy Engine regardless of ML score.",
         ],
@@ -510,8 +513,10 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(
             {
-                "version": "2.1-causal-cost-sensitive",
+                "version": "2.2-sklearn-causal",
                 "winner_id": winner_id,
+                "winner_label": winner_entry["label"],
+                "ml_backend": report["ml_backend"],
                 "model": winner_model,
                 "feature_names": CAUSAL_FEATURE_NAMES,
                 "optimal_threshold": winner_thresh,
@@ -525,8 +530,9 @@ def train(save_artifacts: bool = True) -> dict[str, Any]:
 
 if __name__ == "__main__":
     summary = train(save_artifacts=True)
+    print(f"ML backend: {summary['ml_backend']}")
     print(f"Track A (Synthetic DB Failure Audit): AUC={summary['synthetic_db_failure_audit'].get('best_oot_roc_auc')}")
-    print(f"Track B Benchmark ({summary['dataset']['total_labeled_cases']} chronological cases):")
+    print(f"Track B Simulated Benchmark ({summary['dataset']['total_labeled_cases']} cases, curve_split={summary['curve_split']}):")
     print(f"Winner: {summary['selected_model']['label']} @ cost-optimal threshold={summary['selected_model']['optimal_threshold']}")
     for m in summary["models"]:
         oot = m["oot_metrics_at_optimal"]

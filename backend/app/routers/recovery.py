@@ -21,7 +21,9 @@ from app.schemas.recovery import (
     RecoveryCaseStatus,
     RiskCategory,
 )
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_demo_merchant
+from app.services.rate_limiter import enforce_rate_limit
 from app.services.recovery_service import (
     execute_recovery_action,
     get_recovery_case,
@@ -49,6 +51,7 @@ def list_cases(
     page_size: int = Query(default=15, ge=1, le=100, alias="pageSize"),
     sort_by: str = Query(default="createdAt", alias="sortBy"),
     sort_dir: str = Query(default="desc", alias="sortDir", pattern=r"^(asc|desc)$"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> RecoveryCasePageOut:
     merchant = get_demo_merchant(db)
@@ -76,6 +79,8 @@ def list_cases(
 def batch_recovery(
     req: BatchRecoveryRequest,
     dry_run: bool = Query(default=False, alias="dryRun"),
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("batch_recovery", limit=4, window_seconds=60)),
     db: Session = Depends(get_db),
 ) -> BatchRecoveryResponse:
     merchant = get_demo_merchant(db)
@@ -91,6 +96,7 @@ def batch_recovery(
 )
 def get_case(
     case_id: str,
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> RecoveryCaseOut:
     merchant = get_demo_merchant(db)
@@ -123,6 +129,8 @@ def action(
     case_id: str,
     req: ActionRequest,
     dry_run: bool = Query(default=True, alias="dryRun"),
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("recovery_action", limit=12, window_seconds=60)),
     db: Session = Depends(get_db),
 ) -> ActionResponse:
     merchant = get_demo_merchant(db)

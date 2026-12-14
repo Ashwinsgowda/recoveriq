@@ -41,7 +41,7 @@ workspace/
 
 | Tool | Minimum version | Notes |
 |---|---|---|
-| Python | 3.14 | psycopg2-binary has no 3.14 wheel; use psycopg[binary] |
+| Python | 3.12+ | CI and Docker standardize on Python 3.12; `psycopg[binary]` 3.x recommended for Postgres |
 | Node.js | 18 | 20+ recommended |
 | npm | 9+ | comes with Node |
 | PostgreSQL | 14+ | for live mode; not needed for demo mode |

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.analytics import AnalyticsResponse, CohortId, ExperimentConfigRequest
 from app.services.analytics_service import get_analytics
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_demo_merchant
 
 router = APIRouter(prefix="/api", tags=["Analytics"])
@@ -19,6 +20,7 @@ def analytics(
     from_date: str = Query(default="", alias="from"),
     to_date: str = Query(default="", alias="to"),
     include_demo: bool = Query(default=True, alias="includeDemo"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> AnalyticsResponse:
     merchant = get_demo_merchant(db)

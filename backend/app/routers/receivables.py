@@ -24,7 +24,9 @@ from app.services.invoice_service import (
     record_promise,
     send_reminder,
 )
+from app.services.auth_service import AuthContext, require_role
 from app.services.merchant_service import get_demo_merchant
+from app.services.rate_limiter import enforce_rate_limit
 
 router = APIRouter(prefix="/api", tags=["Receivables"])
 
@@ -39,6 +41,7 @@ def list_invs(
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
     sort_by: str = Query(default="dueDate", alias="sortBy"),
     sort_dir: str = Query(default="asc", alias="sortDir", pattern=r"^(asc|desc)$"),
+    _auth: AuthContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db),
 ) -> InvoicePageWithKpisOut:
     merchant = get_demo_merchant(db)
@@ -52,7 +55,11 @@ def list_invs(
 @router.get("/invoices/{inv_id}", response_model=InvoiceOut,
             response_model_by_alias=True, summary="Invoice detail",
             responses={404: {"model": ErrorResponse}})
-def get_inv(inv_id: str, db: Session = Depends(get_db)) -> InvoiceOut:
+def get_inv(
+    inv_id: str,
+    _auth: AuthContext = Depends(require_role("viewer")),
+    db: Session = Depends(get_db),
+) -> InvoiceOut:
     merchant = get_demo_merchant(db)
     inv = get_invoice(db, merchant.id, inv_id)
     if not inv:
@@ -67,6 +74,8 @@ def get_inv(inv_id: str, db: Session = Depends(get_db)) -> InvoiceOut:
 def remind(
     inv_id: str, req: SendReminderRequest,
     dry_run: bool = Query(default=True, alias="dryRun"),
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("invoice_action", limit=15, window_seconds=60)),
     db: Session = Depends(get_db),
 ) -> ReceivablesActionResponse:
     merchant = get_demo_merchant(db)
@@ -79,6 +88,8 @@ def remind(
 def promise(
     inv_id: str, req: RecordPromiseRequest,
     dry_run: bool = Query(default=True, alias="dryRun"),
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("invoice_action", limit=15, window_seconds=60)),
     db: Session = Depends(get_db),
 ) -> ReceivablesActionResponse:
     merchant = get_demo_merchant(db)
@@ -91,6 +102,8 @@ def promise(
 def resolve(
     inv_id: str,
     dry_run: bool = Query(default=True, alias="dryRun"),
+    _auth: AuthContext = Depends(require_role("operator")),
+    _rl: None = Depends(enforce_rate_limit("invoice_action", limit=15, window_seconds=60)),
     db: Session = Depends(get_db),
 ) -> ReceivablesActionResponse:
     merchant = get_demo_merchant(db)

@@ -15,6 +15,8 @@ from sqlalchemy.orm import sessionmaker, Session
 from app.database import get_db
 from app.main import create_app
 from app.models import Base
+from app.services.auth_service import DEFAULT_USERS, issue_access_token
+from app.services.rate_limiter import rate_limiter
 from seed.generators.agents import seed_agents
 from seed.generators.audit import seed_audit
 from seed.generators.customers import seed_customers
@@ -94,7 +96,9 @@ def client(shared_connection, seeded_db):
             db.close()
 
     app.dependency_overrides[get_db] = override_db
-    with TestClient(app) as c:
+    rate_limiter.reset()
+    token = issue_access_token(DEFAULT_USERS["admin@recoveriq.com"])
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as c:
         yield c
 
 
@@ -515,7 +519,8 @@ class TestMerchantIsolation:
                 db.close()
 
         fresh_app.dependency_overrides[get_db] = fresh_db
-        with TestClient(fresh_app) as fresh_client:
+        token = issue_access_token(DEFAULT_USERS["admin@recoveriq.com"])
+        with TestClient(fresh_app, headers={"Authorization": f"Bearer {token}"}) as fresh_client:
             r = fresh_client.get("/api/transactions")
             assert r.status_code == 503
         fresh_conn.close()

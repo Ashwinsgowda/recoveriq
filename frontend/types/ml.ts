@@ -83,6 +83,11 @@ export interface CohortFailureSlice {
 
 export interface MlExperimentReport {
   generated_at: string;
+  ml_backend?: string;
+  is_simulated_benchmark?: boolean;
+  benchmark_origin?: string;
+  benchmark_label?: string;
+  curve_split?: string;
   dataset: {
     total_labeled_cases: number;
     train_count: number;
