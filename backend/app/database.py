@@ -29,6 +29,8 @@ def _set_sqlite_pragma(dbapi_conn, _connection_record):  # noqa: ANN001
 
 def normalize_database_url(url: str) -> str:
     """Normalise async/legacy driver prefixes to sync SQLAlchemy URLs."""
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+psycopg://", 1)
     if url.startswith("postgresql+asyncpg://"):
         return url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
     if url.startswith("postgresql+psycopg2://"):
